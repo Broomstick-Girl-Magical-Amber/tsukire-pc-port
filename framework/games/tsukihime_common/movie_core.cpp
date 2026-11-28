@@ -7,6 +7,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <atomic>  // AP_MOVIE_HW
+#include <thread>  // AP_MOVIE_HW_WAIT
+#include <vector>  // AP_MOVIE_CONV_THREADS
+#include <condition_variable>  // AP_MOVIE_CONV_THREADS
+#include <functional>  // AP_MOVIE_CONV_THREADS
+
+#include <nx/runtime.h>  // AP_MOVIE_HW: nx::log
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -15,6 +22,7 @@ extern "C" {
 #include <libavutil/opt.h>
 #include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
+#include <libavutil/pixdesc.h>  // AP_MOVIE_CONV_THREADS
 }
 
 namespace movie_host {
@@ -461,6 +469,22 @@ size_t pending_limit() {
     return n;
 }
 
+// AP_MOVIE_AUDIO_QUEUE: audio decoders queue up to NX_MOVIE_AUDIO_PENDING samples (default 1024, 64..8192). At the
+// start of a movie the game holds every audio output until the video gives its first picture, and the leading audio
+// block of the mp4 has to be queued before the feeder reaches the first video sample; with the video limit (64) the
+// audio filled up first and the movie stood still until the game's ~5 s timeout.
+size_t pending_limit_for(DecoderKind kind) {
+    if (kind != DecoderKind::Audio) return pending_limit();
+    static const size_t n = [] {
+        const char* e = std::getenv("NX_MOVIE_AUDIO_PENDING");
+        long v = e && *e ? std::strtol(e, nullptr, 10) : 1024;
+        if (v < 64 || v > 8192) v = 1024;
+        if (e && *e) std::fprintf(stderr, "movie: NX_MOVIE_AUDIO_PENDING = %ld\n", v);
+        return size_t(v);
+    }();
+    return n;
+}
+
 // AP_TITLE_SMOOTH (apply_title_smooth.py): one closed H.264 decoder kept (flushed) for the next start() with the same
 // parameters, so the game's stop / configure / start of the title video does not call avcodec_open2 again.
 static std::mutex g_park_m;
@@ -471,6 +495,142 @@ static bool park_matches(const AVCodecContext* c, const AVCodecParameters* p) {
            (p->extradata_size == 0 || std::memcmp(c->extradata, p->extradata, size_t(p->extradata_size)) == 0);
 }
 
+// AP_MOVIE_HW (apply_movie_hw.py): H.264 video through the device's hardware decoder (FFmpeg h264_mediacodec, NDK).
+// Android: on unless NX_MOVIE_HW=0. Other systems: off (there is no MediaCodec).
+static std::atomic<bool> g_hw_bad{false};  // a hardware decoder failed: software for the rest of the session
+static bool movie_hw_wanted() {
+    static const bool on = [] {
+#ifdef __ANDROID__
+        const char* e = std::getenv("NX_MOVIE_HW");
+        const bool v = !(e && std::strcmp(e, "0") == 0);
+        if (!v) nx::log("movie: NX_MOVIE_HW=0: videos decoded in software");
+        return v;
+#else
+        return false;
+#endif
+    }();
+    return on;
+}
+// AP_MOVIE_HW_WAIT: how long one call may wait for a MediaCodec picture (NX_MOVIE_HW_WAIT_MS, 0..200, default 40).
+static int movie_hw_wait_ms() {
+    static const int ms = [] {
+        const char* e = std::getenv("NX_MOVIE_HW_WAIT_MS");
+        long v = e && *e ? std::strtol(e, nullptr, 10) : 40;
+        if (v < 0 || v > 200) v = 40;
+        if (e && *e) nx::log("movie: NX_MOVIE_HW_WAIT_MS = %ld", v);
+        return int(v);
+    }();
+    return ms;
+}
+static bool movie_hw_stats() {  // AP_MOVIE_HW_WAIT: NX_MOVIE_TIMING=1 also logs MediaCodec once a second
+    static const bool on = [] {
+        const char* e = std::getenv("NX_MOVIE_TIMING");
+        return e && std::strcmp(e, "0") != 0;
+    }();
+    return on;
+}
+// AP_MOVIE_HW_SOLO: NX_MOVIE_HW_PARK=1 keeps parking MediaCodec decoders (default: freed, one alive at a time).
+static bool movie_hw_park() {
+    static const bool on = [] {
+        const char* e = std::getenv("NX_MOVIE_HW_PARK");
+        bool v = e && std::strcmp(e, "0") != 0;
+        if (v) nx::log("movie: NX_MOVIE_HW_PARK=1 (MediaCodec decoders are parked)");
+        return v;
+    }();
+    return on;
+}
+// AP_MOVIE_CONV_THREADS: threads for the YUV -> game format conversion of a video picture (NX_MOVIE_CONV_THREADS,
+// 1..8; default 3 on Android with >= 6 CPUs, 2 with fewer, 1 elsewhere).
+static int movie_conv_threads() {
+    static const int n = [] {
+        const char* e = std::getenv("NX_MOVIE_CONV_THREADS");
+        long v = 1;
+#if defined(__ANDROID__)
+        v = std::thread::hardware_concurrency() >= 6 ? 3 : 2;
+#endif
+        if (e && *e) {
+            long x = std::strtol(e, nullptr, 10);
+            if (x >= 1 && x <= 8) v = x;
+        }
+        nx::log("movie: video pictures converted on %ld thread(s) (NX_MOVIE_CONV_THREADS)", v);
+        return int(v);
+    }();
+    return n;
+}
+// AP_MOVIE_CONV_THREADS: workers started once and kept; run(job) calls job(0) here and job(1..workers) on them,
+// and returns when all are done. One run at a time (busy() lets a second caller convert the old way).
+struct MovieConvPool {
+    std::mutex use, m;
+    std::condition_variable go, done;
+    const std::function<void(int)>* job = nullptr;
+    uint64_t gen = 0;
+    int workers = 0, left = 0;
+    explicit MovieConvPool(int n) : workers(n) {
+        for (int i = 0; i < n; i++) std::thread([this, i] { loop(i + 1); }).detach();
+    }
+    void loop(int idx) {
+        uint64_t seen = 0;
+        std::unique_lock<std::mutex> lk(m);
+        for (;;) {
+            go.wait(lk, [&] { return gen != seen; });
+            seen = gen;
+            const std::function<void(int)>* j = job;
+            lk.unlock();
+            (*j)(idx);
+            lk.lock();
+            if (--left == 0) done.notify_one();
+        }
+    }
+    void run(const std::function<void(int)>& j) {
+        {
+            std::lock_guard<std::mutex> lk(m);
+            job = &j;
+            left = workers;
+            gen++;
+        }
+        go.notify_all();
+        j(0);
+        std::unique_lock<std::mutex> lk(m);
+        done.wait(lk, [&] { return left == 0; });
+    }
+};
+static MovieConvPool* movie_conv_pool() {
+    static MovieConvPool* p = movie_conv_threads() > 1 ? new MovieConvPool(movie_conv_threads() - 1) : nullptr;
+    return p;  // never freed: the workers live as long as the process
+}
+static bool is_hw_ctx(const AVCodecContext* c) {
+    return c && c->codec && c->codec->name && std::strcmp(c->codec->name, "h264_mediacodec") == 0;
+}
+static AVCodecContext* open_hw_h264(const AVCodecParameters* par) {
+    const AVCodec* hc = avcodec_find_decoder_by_name("h264_mediacodec");
+    if (!hc) {
+        static std::atomic<bool> said{false};
+        if (!said.exchange(true)) nx::log("movie: this FFmpeg has no h264_mediacodec: videos decoded in software");
+        return nullptr;
+    }
+    AVCodecContext* c = avcodec_alloc_context3(hc);
+    if (!c) return nullptr;
+    if (avcodec_parameters_to_context(c, par) < 0) {
+        avcodec_free_context(&c);
+        return nullptr;
+    }
+    c->pkt_timebase = kMicros;
+    c->flags |= AV_CODEC_FLAG_LOW_DELAY;  // AP_MOVIE_HW_WAIT: "low-latency" where MediaCodec has it
+    AVDictionary* opts = nullptr;
+    av_dict_set(&opts, "ndk_codec", "1", 0);  // NDK AMediaCodec, no Java VM needed
+    const int r = avcodec_open2(c, hc, &opts);
+    av_dict_free(&opts);
+    if (r < 0) {
+        char e[96];
+        av_strerror(r, e, sizeof e);
+        nx::log("movie: MediaCodec did not open for %dx%d H.264 (%s): software decoder", par->width, par->height, e);
+        avcodec_free_context(&c);
+        return nullptr;
+    }
+    nx::log("movie: video %dx%d decoded by MediaCodec (hardware); NX_MOVIE_HW=0 for software", par->width, par->height);
+    return c;
+}
+
 struct Decoder::Impl {
     mutable std::recursive_mutex m;  // hilos de entrada y de salida del juego, a la vez
     DecoderKind kind;
@@ -478,6 +638,57 @@ struct Decoder::Impl {
     AVCodecParameters* par = nullptr;  // de configure()
     AVCodecContext* ctx = nullptr;
     SwsContext* sws = nullptr;
+    std::vector<SwsContext*> sws_bands;  // AP_MOVIE_CONV_THREADS: one context per band
+    std::vector<std::vector<uint8_t>> conv_tmp;  // AP_MOVIE_CONV_THREADS: one buffer per band
+    // AP_MOVIE_CONV_THREADS: converts f into planes/strides in bands on the pool; false = not done (the caller
+    // converts the whole picture the old way).
+    bool conv_bands(const AVFrame* f, int w, int h, AVPixelFormat target, uint8_t* const planes[4], const int strides[4]) {
+        const int n = movie_conv_threads();
+        const AVPixelFormat sf = AVPixelFormat(f->format);
+        const AVPixFmtDescriptor* sd = av_pix_fmt_desc_get(sf);
+        if (n < 2 || target != AV_PIX_FMT_RGBA || !sd || (sd->flags & (AV_PIX_FMT_FLAG_RGB | AV_PIX_FMT_FLAG_PAL)) ||
+            h < 64 * n)
+            return false;  // NV12 output is a cheap copy; RGBA is the expensive one (and the game's)
+        MovieConvPool* pool = movie_conv_pool();
+        if (!pool) return false;
+        std::unique_lock<std::mutex> use(pool->use, std::try_to_lock);
+        if (!use.owns_lock()) return false;  // another picture is being converted on the pool
+        const int band = ((h + n - 1) / n + 15) / 16 * 16;
+        const int nb = std::min((h + band - 1) / band, pool->workers + 1);
+        if (nb * band < h) return false;
+        if (int(sws_bands.size()) < nb) sws_bands.resize(size_t(nb), nullptr);
+        if (int(conv_tmp.size()) < nb) conv_tmp.resize(size_t(nb));
+        // Everything that allocates is done here, on the calling thread: each band covers rows y0..y0+hb, read
+        // with 16 rows of context above and below (the scaler's chroma filter reads neighbouring rows).
+        for (int b = 0; b < nb; b++) {
+            const int y0 = b * band, hb = std::min(band, h - y0);
+            const int s0 = std::max(0, y0 - 16), sh = std::min(h, y0 + hb + 16) - s0;
+            SwsContext*& c = sws_bands[size_t(b)];
+            c = sws_getCachedContext(c, w, sh, sf, w, sh, target, SWS_BILINEAR, nullptr, nullptr, nullptr);
+            if (!c) return false;
+            std::vector<uint8_t>& tmp = conv_tmp[size_t(b)];
+            if (tmp.size() < size_t(strides[0]) * size_t(sh)) tmp.resize(size_t(strides[0]) * size_t(sh));
+        }
+        const int sp = av_pix_fmt_count_planes(sf);
+        std::atomic<bool> ok{true};
+        const std::function<void(int)> one = [&](int b) {
+            if (b >= nb) return;
+            const int y0 = b * band, hb = std::min(band, h - y0);
+            const int s0 = std::max(0, y0 - 16), sh = std::min(h, y0 + hb + 16) - s0;
+            const uint8_t* src[4] = {};
+            for (int p = 0; p < sp && p < 4; p++)
+                src[p] = f->data[p] + ptrdiff_t(s0 >> ((p == 1 || p == 2) ? sd->log2_chroma_h : 0)) * f->linesize[p];
+            uint8_t* t[4] = {conv_tmp[size_t(b)].data()};
+            if (sws_scale(sws_bands[size_t(b)], src, f->linesize, 0, sh, t, strides) != sh) {
+                ok = false;
+                return;
+            }
+            std::memcpy(planes[0] + ptrdiff_t(y0) * strides[0], t[0] + ptrdiff_t(y0 - s0) * strides[0],
+                        size_t(hb) * size_t(strides[0]));
+        };
+        pool->run(one);
+        return ok;
+    }
     SwrContext* swr = nullptr;
     AVFrame* frame = av_frame_alloc();
     AVPacket* pkt = av_packet_alloc();
@@ -502,6 +713,52 @@ struct Decoder::Impl {
     int64_t last_out_us = -1;  // AP_TITLE_SYNC: time of the last output the game acquired
     int width = 0, height = 0;
     uint64_t work_ns = 0;  // tiempo en avcodec_send_packet / receive_frame desde la ultima salida guardada
+    bool hw = false;                // AP_MOVIE_HW: ctx is the hardware decoder
+    bool hw_out = false;            // AP_MOVIE_HW: it already gave a picture
+    std::deque<AVPacket*> hw_sent;  // AP_MOVIE_HW: packets it took before its first picture (sent again on a fallback)
+    int hw_inflight = 0;   // AP_MOVIE_HW_WAIT: packets given to MediaCodec whose picture has not come out yet
+    int hw_lat = -1;       // AP_MOVIE_HW_WAIT: packets it keeps before giving a picture (-1: not known yet)
+    uint64_t hw_open_ns = 0, hw_rep_ns = 0;  // AP_MOVIE_HW_WAIT: when it was opened; last stats line
+    int hw_n_in = 0, hw_n_out = 0, hw_n_wait = 0, hw_n_gaveup = 0, hw_tot_in = 0, hw_pre_gaveup = 0;
+    uint64_t hw_wait_ns = 0;
+    // AP_MOVIE_HW_WAIT: MediaCodec finishes a picture a few ms after taking the packet, outside the game's calls, and the
+    // game is only told from inside them. If it holds more than its latency, a picture is on its way: wait for it here,
+    // 1 ms at a time, up to movie_hw_wait_ms() per call. Before the first picture the latency is unknown: wait too.
+    bool hw_should_wait() const {  // before the first picture: at most 3 waits that give up (then it needs input)
+        return hw_inflight > 0 && (hw_lat < 0 ? hw_pre_gaveup < 3 : (hw_inflight > hw_lat || drain_sent));
+    }
+    bool hw_wait(uint64_t& deadline) {
+        const uint64_t now = now_ns();
+        if (!deadline) {
+            deadline = now + uint64_t(movie_hw_wait_ms()) * 1000000ull;
+            hw_n_wait++;
+        }
+        if (now >= deadline) {
+            hw_n_gaveup++;
+            if (hw_lat < 0) hw_pre_gaveup++;
+            if (hw_lat >= 0) hw_inflight = hw_lat;  // what is left is its latency: do not wait for it again
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        hw_wait_ns += now_ns() - now;
+        return true;
+    }
+    void hw_report() {  // NX_MOVIE_TIMING: once a second
+        if (!movie_hw_stats()) return;
+        const uint64_t now = now_ns();
+        if (!hw_rep_ns) hw_rep_ns = now;
+        if (now - hw_rep_ns < 1000000000ull) return;
+        nx::log("movie/hw: %.1f s: %d packets in, %d pictures out, %d waits (%.0f ms, %d gave up), in flight %d, latency %d, pending %zu",
+                double(now - hw_rep_ns) / 1e9, hw_n_in, hw_n_out, hw_n_wait, double(hw_wait_ns) / 1e6, hw_n_gaveup,
+                hw_inflight, hw_lat, pending.size());
+        hw_rep_ns = now;
+        hw_n_in = hw_n_out = hw_n_wait = hw_n_gaveup = 0;
+        hw_wait_ns = 0;
+    }
+    void hw_forget() {
+        for (auto* q : hw_sent) av_packet_free(&q);
+        hw_sent.clear();
+    }
     static uint64_t now_ns() {
         return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
                             std::chrono::steady_clock::now().time_since_epoch()).count());
@@ -516,6 +773,9 @@ struct Decoder::Impl {
         av_packet_free(&pkt);
     }
     void close() {
+        hw_forget();  // AP_MOVIE_HW
+        if (ctx && is_hw_ctx(ctx) && g_hw_bad) avcodec_free_context(&ctx);  // AP_MOVIE_HW: not kept
+        if (ctx && is_hw_ctx(ctx) && !movie_hw_park()) avcodec_free_context(&ctx);  // AP_MOVIE_HW_SOLO: not parked
         if (ctx && kind == DecoderKind::Video && ctx->codec_id == AV_CODEC_ID_H264 && avcodec_is_open(ctx)) {  // AP_TITLE_SMOOTH
             avcodec_flush_buffers(ctx);
             std::lock_guard<std::mutex> lk(g_park_m);
@@ -526,6 +786,9 @@ struct Decoder::Impl {
         avcodec_free_context(&ctx);
         sws_freeContext(sws);
         sws = nullptr;
+        for (SwsContext*& c : sws_bands) sws_freeContext(c);  // AP_MOVIE_CONV_THREADS
+        sws_bands.clear();
+        conv_tmp.clear();
         swr_free(&swr);
         started = false;
     }
@@ -535,6 +798,8 @@ struct Decoder::Impl {
         ready.clear();
         for (auto& i : in) i.free = true;
         for (auto& o : out) o.free = true;
+        hw_forget();  // AP_MOVIE_HW
+        hw_inflight = 0;  // AP_MOVIE_HW_WAIT
         eos_in = drain_sent = eos_out = false;
     }
     int free_output() const {
@@ -554,17 +819,65 @@ struct Decoder::Impl {
                 g_parked = nullptr;
             }
         }
+        hw = hw_out = false;  // AP_MOVIE_HW
+        hw_inflight = 0, hw_lat = -1, hw_tot_in = 0, hw_pre_gaveup = 0, hw_open_ns = now_ns(), hw_rep_ns = 0;  // AP_MOVIE_HW_WAIT
+        if (ctx && is_hw_ctx(ctx) && g_hw_bad) avcodec_free_context(&ctx);  // AP_MOVIE_HW
         if (ctx) {
             ctx->pkt_timebase = kMicros;
+            hw = is_hw_ctx(ctx);  // AP_MOVIE_HW
             started = true;
             return kOk;
         }
+        if (kind == DecoderKind::Video && par->codec_id == AV_CODEC_ID_H264 && movie_hw_wanted() && !g_hw_bad) {  // AP_MOVIE_HW
+            {  // AP_MOVIE_HW_SOLO: one MediaCodec video decoder at a time
+                std::lock_guard<std::mutex> lk(g_park_m);
+                if (g_parked && is_hw_ctx(g_parked)) {
+                    avcodec_free_context(&g_parked);
+                    if (movie_hw_stats()) nx::log("movie/hw: freed the parked MediaCodec decoder before opening a new one");
+                }
+            }
+            const uint64_t hw_t0 = now_ns();  // AP_MOVIE_HW_SOLO
+            ctx = open_hw_h264(par);
+            if (movie_hw_stats()) nx::log("movie/hw: opening MediaCodec took %.0f ms", (now_ns() - hw_t0) / 1e6);  // AP_MOVIE_HW_SOLO
+            if (ctx) {
+                hw = true;
+                started = true;
+                return kOk;
+            }
+        }
+        return open_sw(codec);
+    }
+    Status open_sw(const AVCodec* codec) {  // AP_MOVIE_HW: the software decoder (what open() always did)
         ctx = avcodec_alloc_context3(codec);
         if (avcodec_parameters_to_context(ctx, par) < 0) return kInvalidArgument;
         ctx->pkt_timebase = kMicros;
         if (avcodec_open2(ctx, codec, nullptr) < 0) return kUnsupported;
         started = true;
         return kOk;
+    }
+    // AP_MOVIE_HW: the hardware decoder failed: software from here on (and for the rest of the session). Before its
+    // first picture its packets go back to the front of the queue, so the software decoder starts from the same place.
+    bool hw_fallback(const char* why) {
+        if (!hw) return false;
+        nx::log("movie: MediaCodec failed (%s): software decoder from now on%s", why,
+                hw_out ? "" : ", its packets are decoded again");
+        g_hw_bad = true;
+        avcodec_free_context(&ctx);
+        hw = false;
+        drain_sent = false;
+        const AVCodec* sc = avcodec_find_decoder(par->codec_id);
+        if (!sc || open_sw(sc) != kOk) {
+            hw_forget();
+            return false;
+        }
+        if (!hw_out) {
+            while (!hw_sent.empty()) {
+                pending.push_front(hw_sent.back());
+                hw_sent.pop_back();
+            }
+        }
+        hw_forget();
+        return true;
     }
 
     // Convierte el frame decodificado al slot de salida `o`.
@@ -598,7 +911,8 @@ struct Decoder::Impl {
                 planes[0] = dst.mem.data();
                 strides[0] = w * 4;
             }
-            sws_scale(sws, frame->data, frame->linesize, 0, h, planes, strides);
+            if (!conv_bands(frame, w, h, target, planes, strides))  // AP_MOVIE_CONV_THREADS
+                sws_scale(sws, frame->data, frame->linesize, 0, h, planes, strides);
             dst.convert_ns = now_ns() - t_store;
         } else {
             if (!swr) {
@@ -622,6 +936,8 @@ struct Decoder::Impl {
     // Avanza la decodificacion hasta tener una salida lista (o no poder mas por ahora).
     Status produce() {
         if (!ctx || !started) return kInvalidState;
+        uint64_t hw_deadline = 0;  // AP_MOVIE_HW_WAIT: one wait per call
+        if (hw) hw_report();
         while (ready.empty()) {
             int o = free_output();
             if (o < 0) return kTryAgain;  // el juego todavia no libera salidas
@@ -631,7 +947,23 @@ struct Decoder::Impl {
             if (r == 0) {
                 Status s = store(o);
                 av_frame_unref(frame);
-                if (s != kOk) return s;
+                if (s != kOk) {
+                    if (hw && hw_fallback("its frames could not be converted")) continue;  // AP_MOVIE_HW
+                    return s;
+                }
+                if (hw) {  // AP_MOVIE_HW_WAIT
+                    if (hw_lat < 0) {
+                        hw_lat = hw_inflight > 0 ? hw_inflight - 1 : 0;
+                        nx::log("movie/hw: first picture after %d packets, %.0f ms after opening; latency %d", hw_tot_in,
+                                double(now_ns() - hw_open_ns) / 1e6, hw_lat);
+                    }
+                    if (hw_inflight > 0) hw_inflight--;
+                    hw_n_out++;
+                }
+                if (hw && !hw_out) {  // AP_MOVIE_HW: it works, nothing to send again any more
+                    hw_out = true;
+                    hw_forget();
+                }
                 continue;
             }
             if (r == AVERROR(EAGAIN)) {
@@ -640,8 +972,21 @@ struct Decoder::Impl {
                     uint64_t t1 = now_ns();
                     int sr = avcodec_send_packet(ctx, q);
                     work_ns += now_ns() - t1;
-                    if (sr == AVERROR(EAGAIN)) continue;  // primero hay que sacar frames
+                    if (sr == AVERROR(EAGAIN)) {  // primero hay que sacar frames
+                        if (hw) {  // AP_MOVIE_HW: full and no picture yet
+                            if (hw_should_wait() && hw_wait(hw_deadline)) continue;  // AP_MOVIE_HW_WAIT
+                            return kTryAgain;  // the game asks again
+                        }
+                        continue;
+                    }
+                    if (sr < 0 && sr != AVERROR_EOF && hw && hw_fallback("it refused a packet")) continue;  // AP_MOVIE_HW
                     pending.pop_front();
+                    if (hw && sr >= 0) hw_inflight++, hw_n_in++, hw_tot_in++;  // AP_MOVIE_HW_WAIT
+                    if (hw && !hw_out && sr >= 0) {  // AP_MOVIE_HW: kept until its first picture
+                        hw_sent.push_back(q);
+                        if (hw_sent.size() >= 120 && hw_fallback("no picture after 120 packets")) continue;
+                        continue;
+                    }
                     av_packet_free(&q);
                     continue;  // si sr < 0 la muestra estaba corrupta: se descarta
                 }
@@ -650,6 +995,7 @@ struct Decoder::Impl {
                     drain_sent = true;
                     continue;
                 }
+                if (hw && hw_should_wait() && hw_wait(hw_deadline)) continue;  // AP_MOVIE_HW_WAIT
                 return kTryAgain;
             }
             if (r == AVERROR_EOF) {
@@ -663,6 +1009,7 @@ struct Decoder::Impl {
                 eos_out = true;
                 continue;
             }
+            if (hw && hw_fallback("decode error")) continue;  // AP_MOVIE_HW
             return kUnknownError;
         }
         return kOk;
@@ -742,7 +1089,7 @@ Status Decoder::reset() {
 Status Decoder::acquire_input_index(int* index) {
     std::lock_guard<std::recursive_mutex> lk(p_->m);
     if (!p_->started) return kInvalidState;
-    if (p_->eos_in || p_->pending.size() >= pending_limit()) return kTryAgain;
+    if (p_->eos_in || p_->pending.size() >= pending_limit_for(p_->kind)) return kTryAgain;  // AP_MOVIE_AUDIO_QUEUE
     for (int i = 0; i < kInputSlots; i++)
         if (p_->in[i].free) {
             p_->in[i].free = false;
@@ -830,6 +1177,8 @@ void Decoder::drop_pending() {
     p_->pending.clear();
     if (p_->ctx) avcodec_flush_buffers(p_->ctx);
     p_->drain_sent = false;
+    p_->hw_forget();  // AP_MOVIE_HW
+    p_->hw_inflight = 0;  // AP_MOVIE_HW_WAIT
 }
 bool Decoder::is_video() const { return p_->kind == DecoderKind::Video; }
 int64_t Decoder::last_output_us() const {
@@ -839,7 +1188,7 @@ int64_t Decoder::last_output_us() const {
 
 bool Decoder::has_free_input() const {
     std::lock_guard<std::recursive_mutex> lk(p_->m);
-    if (!p_->started || p_->eos_in || p_->pending.size() >= pending_limit()) return false;
+    if (!p_->started || p_->eos_in || p_->pending.size() >= pending_limit_for(p_->kind)) return false;  // AP_MOVIE_AUDIO_QUEUE
     for (const auto& i : p_->in)
         if (i.free) return true;
     return false;
@@ -860,7 +1209,7 @@ std::string Decoder::debug_state() const {
 
 int Decoder::free_input_count() const {
     std::lock_guard<std::recursive_mutex> lk(p_->m);
-    if (!p_->started || p_->eos_in || p_->pending.size() >= pending_limit()) return 0;
+    if (!p_->started || p_->eos_in || p_->pending.size() >= pending_limit_for(p_->kind)) return 0;  // AP_MOVIE_AUDIO_QUEUE
     int n = 0;
     for (const auto& i : p_->in) n += i.free ? 1 : 0;
     return n;
