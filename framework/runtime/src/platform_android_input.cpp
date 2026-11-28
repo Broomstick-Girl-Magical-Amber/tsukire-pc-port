@@ -158,6 +158,10 @@ bool pointer_mode() {
     static const bool on = std::strncmp(game::kInfo.id, "tsukihime", 9) == 0;
     return on;
 }
+// AP_TOUCH_MENU (apply_touch_menu.py): the fingers the game's touch buttons claimed (touch_claim) and the system Back.
+std::vector<int32_t> g_claimed;
+bool claimed(int32_t id) { return std::find(g_claimed.begin(), g_claimed.end(), id) != g_claimed.end(); }
+SystemBack g_back;
 
 // Two-finger gestures (pointer mode): every finger down, and the two-finger stroke in progress. Distances are
 // fractions of the screen's short side; times in ns (the events' clock, CLOCK_MONOTONIC).
@@ -381,6 +385,17 @@ int32_t on_input(android_app* app, AInputEvent* e) {
     if (type == AINPUT_EVENT_TYPE_KEY) {
         if (const int32_t r = keyboard_event(e); r >= 0) return r;  // AP_ANDROID_KEYBOARD: a physical keyboard
         uint64_t b = key_to_button(AKeyEvent_getKeyCode(e));
+        if (pointer_mode() && AKeyEvent_getKeyCode(e) == AKEYCODE_BACK && (src & AINPUT_SOURCE_GAMEPAD) != AINPUT_SOURCE_GAMEPAD &&
+            (src & AINPUT_SOURCE_JOYSTICK) != AINPUT_SOURCE_JOYSTICK) {  // AP_TOUCH_MENU: the system Back is the game's
+            const int32_t act = AKeyEvent_getAction(e);
+            if (act == AKEY_EVENT_ACTION_DOWN && AKeyEvent_getRepeatCount(e) == 0) {
+                if (!g_back.held) g_back.downs++;
+                g_back.held = true;
+            } else if (act == AKEY_EVENT_ACTION_UP) {
+                g_back.held = false;
+            }
+            return 1;
+        }
         if (pointer_mode() && AKeyEvent_getKeyCode(e) == AKEYCODE_BACK) b = kB;  // AP_ANDROID_INPUT: Back = B (Tsukihime)
         if (!b) return 0;
         g_gamepad = true;
@@ -436,7 +451,39 @@ int32_t on_input(android_app* app, AInputEvent* e) {
         const size_t pidx =
             size_t((pact & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT);
         if (ANativeWindow* w = android_window()) g_w = float(ANativeWindow_getWidth(w)), g_h = float(ANativeWindow_getHeight(w));
-        if (pkind == AMOTION_EVENT_ACTION_DOWN || (pkind == AMOTION_EVENT_ACTION_POINTER_DOWN && !g_ptr.down)) {
+        // AP_TOUCH_MENU: the game's touch buttons see every finger first; one they claim stays theirs until it goes up
+        bool claim_now = false;
+        if (touch_claim) {
+            const int32_t cid = AMotionEvent_getPointerId(e, pidx);
+            if (pkind == AMOTION_EVENT_ACTION_DOWN || pkind == AMOTION_EVENT_ACTION_POINTER_DOWN) {
+                if (touch_claim(TouchPhase::kDown, cid, AMotionEvent_getX(e, pidx), AMotionEvent_getY(e, pidx), g_w, g_h)) {
+                    g_claimed.push_back(cid);
+                    claim_now = true;
+                    if (input_note) g_hud_kind = 0;  // the HUD's icons: a finger
+                }
+            } else if (pkind == AMOTION_EVENT_ACTION_MOVE) {
+                for (size_t k = 0; k < AMotionEvent_getPointerCount(e); k++)
+                    if (claimed(AMotionEvent_getPointerId(e, k)))
+                        touch_claim(TouchPhase::kMove, AMotionEvent_getPointerId(e, k), AMotionEvent_getX(e, k),
+                                    AMotionEvent_getY(e, k), g_w, g_h);
+            } else if (pkind == AMOTION_EVENT_ACTION_UP || pkind == AMOTION_EVENT_ACTION_POINTER_UP) {
+                if (claimed(cid)) {
+                    touch_claim(TouchPhase::kUp, cid, AMotionEvent_getX(e, pidx), AMotionEvent_getY(e, pidx), g_w, g_h);
+                    g_claimed.erase(std::remove(g_claimed.begin(), g_claimed.end(), cid), g_claimed.end());
+                }
+            } else if (pkind == AMOTION_EVENT_ACTION_CANCEL) {
+                for (int32_t id : g_claimed) touch_claim(TouchPhase::kCancel, id, 0, 0, g_w, g_h);
+                g_claimed.clear();
+            }
+            if (pkind == AMOTION_EVENT_ACTION_UP || pkind == AMOTION_EVENT_ACTION_CANCEL) {  // every finger is up
+                for (int32_t id : g_claimed) touch_claim(TouchPhase::kCancel, id, 0, 0, g_w, g_h);
+                g_claimed.clear();
+            }
+        }
+        if (pkind == AMOTION_EVENT_ACTION_DOWN || pkind == AMOTION_EVENT_ACTION_POINTER_DOWN) g_gamepad = false;
+        if (claim_now) {
+            // AP_TOUCH_MENU: not the game's touch screen
+        } else if (pkind == AMOTION_EVENT_ACTION_DOWN || (pkind == AMOTION_EVENT_ACTION_POINTER_DOWN && !g_ptr.down)) {
             g_ptr.id = AMotionEvent_getPointerId(e, pidx);
             g_ptr.x = AMotionEvent_getX(e, pidx), g_ptr.y = AMotionEvent_getY(e, pidx);
             g_ptr.down = true;
@@ -456,6 +503,7 @@ int32_t on_input(android_app* app, AInputEvent* e) {
             g_fingers.clear();
             for (size_t k = 0; k < AMotionEvent_getPointerCount(e); k++) {
                 if (pkind == AMOTION_EVENT_ACTION_POINTER_UP && k == pidx) continue;
+                if (claimed(AMotionEvent_getPointerId(e, k))) continue;  // AP_TOUCH_MENU: the game's touch buttons'
                 g_fingers.push_back({AMotionEvent_getPointerId(e, k), AMotionEvent_getX(e, k), AMotionEvent_getY(e, k)});
             }
         }
@@ -525,6 +573,19 @@ void read_gestures(TouchGestures& g) {
     g = g_gest;
     g.hold = g_multi.on && g_multi.hold && g_fingers.size() >= 2;
     g.fingers = int32_t(g_fingers.size());
+}
+
+TouchClaim touch_claim = nullptr;  // AP_TOUCH_MENU (platform.h): set by the game (Tsukihime: touch_menu_tsuki.cpp)
+
+// AP_TOUCH_MENU: the system Back of pointer mode (on_input), for the game (hle_hid_tsuki.cpp)
+void read_system_back(SystemBack& b) {
+    std::lock_guard lk(g_in);
+    b = g_back;
+}
+
+bool controller_in_use() {  // AP_TOUCH_MENU
+    std::lock_guard lk(g_in);
+    return g_gamepad;
 }
 
 bool headless() {  // NX_HEADLESS (platform.h)

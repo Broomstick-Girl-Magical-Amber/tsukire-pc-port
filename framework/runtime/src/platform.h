@@ -135,7 +135,33 @@ struct TouchGestures {
     int32_t fingers = 0;
 };
 void read_gestures(TouchGestures& g);
+// AP_TOUCH_MENU (apply_touch_menu.py): a game's own touch buttons over the picture (Tsukihime: touch_menu_tsuki.cpp).
+// touch_claim sees each finger of pointer mode go down, move and go up (x, y in window pixels; w, h the window): a
+// finger whose down it claims (true) belongs to those buttons to the end, and neither read_pointer nor the two-finger
+// gestures see it. Null (the default): every finger is the game's. Called on the input thread with the input lock held.
+enum class TouchPhase { kDown, kMove, kUp, kCancel };
+using TouchClaim = bool (*)(TouchPhase phase, int32_t id, float x, float y, float w, float h);
+extern TouchClaim touch_claim;
+// The system Back (the button or the edge gesture) in pointer mode: held now, and presses so far (one shorter than a
+// frame still shows). It is no longer a pad button there: the game decides what it presses (hle_hid_tsuki.cpp).
+struct SystemBack {
+    bool held = false;
+    uint32_t downs = 0;
+};
+void read_system_back(SystemBack& b);
+bool controller_in_use();  // the last input came from a controller, not a finger (drawn buttons hide)
 #endif
+// AP_TOUCH_MENU: icons the present pass draws over the picture (nvn_present.cpp), from a game's hook: x, y in upright uv
+// (0..1 across the screen), r a fraction of its height, alpha 0..1, icon one the present shader knows (1 three lines,
+// 2 cross, 3 gear, 4 arrow left, 5 top bar, 6 fast forward, 7 rewind, 8 clock, 9 play), lit 0..1 (pressed). picture: where the game's
+// picture sits (x0, y0, w, h in uv); aspect: the screen's width / height. Null (the default, touch_layout.cpp): none.
+struct OverlayIcon {
+    float x, y, r, alpha;
+    uint32_t icon;
+    float lit;
+};
+using OverlayIcons = size_t (*)(OverlayIcon* out, size_t max, const float picture[4], float aspect);
+extern OverlayIcons overlay_icons;
 // A game's own pad input on top of read_pad (hle_hid.cpp calls it for player 1); null (the default): none.
 using PadHook = void (*)(PadState& p);
 extern PadHook pad_hook;

@@ -11,6 +11,18 @@ It works on Snapdragon and Mali phones. Some phones with other GPUs **may show a
 - The space required on the phone is the dump (about 21–23 GB), plus about **85 MB** for the port folder.
 - To send by USB (optional): **Enable USB debugging** on the phone (Settings > About phone > Software information > tap *Build number* 7 times; then Developer options > USB debugging). If the PC has no `adb`, Google's Platform-Tools are downloaded to `%LOCALAPPDATA%\tsuki-tools`.
 
+## Touch controls
+
+Touch works as on the Switch: tap to advance or pick, drag, tap the bottom to hide the text. On top of that:
+
+- **Double tap**: confirm (A). **Long press**: system menu. **Two fingers to the left**: dialogue log.
+- **Touch menu**: the round button with three lines at the top left of the screen. Tap it to open the menu:
+  - On the left side, mini menu at the top, system menu and **back**;
+  - On the right side, **dialogue log**, then **autoplay**, **fast forward** and **rewind**
+
+- **Back** and the back button of the menu go back in submenus (Save, Load, Config, flowchart, log) and open or close the system menu elsewhere.
+
+
 ## Install with the launcher
 
 1. **Recompile the edition** in Install and recompile > *Windows*, as usual.

@@ -38,6 +38,7 @@ HleRegistrar::HleRegistrar(const char*, HleFn) {}
 std::string describe(uint64_t) { return {}; }
 namespace tsuki { std::string describe_buttons(uint64_t, uint64_t) { return {}; } }
 namespace tsuki { void keyboard_pad(plat::PadState&) {} }  // AP_ANDROID_KEYBOARD: the keyboard is not tested here
+@@TOUCH_MENU_STUBS@@
 namespace plat {
 PadHook pad_hook = nullptr;
 uint64_t g_now = 1000000000ull;
@@ -101,7 +102,15 @@ def main():
     fails = 0
     with tempfile.TemporaryDirectory() as t:
         work = Path(t)
-        (work / "harness.cpp").write_text(HARNESS)
+        # apply_touch_menu.py: the system Back and the touch menu are not tested here (test_touch_menu.py)
+        stubs = ""
+        if "AP_TOUCH_MENU" in HID.read_text(encoding="utf-8"):
+            stubs = ("namespace plat { void read_system_back(SystemBack& b) { b = SystemBack(); } }\n"
+                     "namespace tsuki::touch_menu { void read(State& s) { s = State(); } }\n"
+                     "}  // namespace nx\n"
+                     "extern \"C\" bool nx_help_bar_visible() { return false; }\n"
+                     "namespace nx {")
+        (work / "harness.cpp").write_text(HARNESS.replace("@@TOUCH_MENU_STUBS@@", stubs))
         exe = work / "double_tap_test"
         r = subprocess.run([cxx, "-std=c++20", "-O1", "-D__ANDROID__", f"-I{FW / 'runtime' / 'include'}",
                             f"-I{FW / 'runtime' / 'src'}", f"-I{HID.parent}", str(work / "harness.cpp"), "-o", str(exe)],

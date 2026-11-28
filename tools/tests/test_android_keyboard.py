@@ -364,10 +364,26 @@ int main(int argc, char** argv) {
         check(press(10, 0x101, AKEYCODE_MINUS) == 0 && press(10, 0x101, AKEYCODE_META_LEFT) == 0,
               "keys without a code (minus, Meta) go to the system");
         check(press(10, 0x101, 600) == 0, "a key code out of range goes to the system");
+#ifdef TOUCH_MENU  // apply_touch_menu.py: in pointer mode the system Back is the game's (read_system_back), not B
+        {
+            SystemBack b0, b1, b2;
+            read_system_back(b0);
+            check(press(-1, 0x301, AKEYCODE_BACK) == 1 && !(pad().buttons & kB) && (read_system_back(b1), b1.held) &&
+                      b1.downs == b0.downs + 1,
+                  "the Back gesture (virtual keyboard, id -1) is the system Back, not a pad button");
+            release(-1, 0x301, AKEYCODE_BACK);
+            check(press(10, 0x101, AKEYCODE_BACK) == 1 && !(pad().buttons & kB) && (read_system_back(b2), b2.downs == b1.downs + 1),
+                  "a Back key on the keyboard keeps its path (the system Back)");
+            release(10, 0x101, AKEYCODE_BACK);
+            check(press(5, 0x501, AKEYCODE_BACK) == 1 && (pad().buttons & kB), "a Back from a controller is still B");
+            release(5, 0x501, AKEYCODE_BACK);
+        }
+#else
         check(press(-1, 0x301, AKEYCODE_BACK) == 1 && (pad().buttons & kB), "the Back gesture (virtual keyboard, id -1) is still B");
         release(-1, 0x301, AKEYCODE_BACK);
         check(press(10, 0x101, AKEYCODE_BACK) == 1 && (pad().buttons & kB), "a Back key on the keyboard keeps its path (B)");
         release(10, 0x101, AKEYCODE_BACK);
+#endif
         g_notes.clear();
         check(press(5, 0x501, AKEYCODE_BUTTON_B) == 1 && (pad().buttons & kA), "DualSense: its right button is A, as before");
         check(g_notes.size() == 1 && g_notes[0] == 2, "DualSense: the HUD still gets PlayStation");
@@ -551,7 +567,8 @@ def main():
         print("platform (platform_android_input.cpp):")
         (work / "platform.cpp").write_text(PLATFORM_HARNESS)
         exe = work / "keyboard_platform_test"
-        r = subprocess.run(base + ["-idirafter", str(work / "posix"), str(work / "platform.cpp"), "-o", str(exe)],
+        touch_menu = ["-DTOUCH_MENU"] if "AP_TOUCH_MENU" in INPUT.read_text(encoding="utf-8") else []  # apply_touch_menu.py
+        r = subprocess.run(base + touch_menu + ["-idirafter", str(work / "posix"), str(work / "platform.cpp"), "-o", str(exe)],
                            capture_output=True, text=True)
         if r.returncode != 0:
             if "clock_gettime" in r.stderr or "CLOCK_MONOTONIC" in r.stderr:
