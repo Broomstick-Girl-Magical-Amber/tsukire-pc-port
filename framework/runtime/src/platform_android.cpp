@@ -373,6 +373,42 @@ uint64_t window_generation() { return g_window_gen; }
 
 ANativeWindow* android_window() { return g_window.load(); }  // platform_android.h
 
+// AP_TOUCH_MENU (apply_touch_menu.py, platform.h): a screenshot of the picture, by the Java class Screenshot
+// (android/java): the system copies the window, the class cuts the picture out and saves a PNG in Pictures/Tsukihime.
+// The class is looked up with the activity's class loader: a thread made by native code only sees the system's classes.
+void screenshot(float fx, float fy, float fw, float fh) {
+    ANativeActivity* act = g_app ? g_app->activity : nullptr;
+    ANativeWindow* win = android_window();
+    if (!act || !act->clazz || !win) return;
+    JNIEnv* env = nullptr;
+    bool attached = false;
+    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
+        attached = true;
+    }
+    const int32_t a = ANativeWindow_getWidth(win), b = ANativeWindow_getHeight(win);
+    jclass cls = nullptr;
+    jclass actc = env->GetObjectClass(act->clazz);
+    jobject loader = env->CallObjectMethod(act->clazz, env->GetMethodID(actc, "getClassLoader", "()Ljava/lang/ClassLoader;"));
+    if (!env->ExceptionCheck() && loader) {
+        jclass lc = env->FindClass("java/lang/ClassLoader");
+        jstring name = env->NewStringUTF("io.github.tsukire.launcher.Screenshot");
+        cls = static_cast<jclass>(env->CallObjectMethod(loader, env->GetMethodID(lc, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;"), name));
+    }
+    if (env->ExceptionCheck()) env->ExceptionClear(), cls = nullptr;
+    jmethodID capture = cls ? env->GetStaticMethodID(cls, "capture", "(Landroid/app/Activity;IIFFFF)V") : nullptr;
+    if (env->ExceptionCheck()) env->ExceptionClear(), capture = nullptr;
+    if (!capture) {
+        nx::log("screenshot: the Screenshot class is not in this app (android/java; build the app with tools/android/build_apk.ps1)");
+    } else {
+        // the copy is landscape: the long side of the window's buffer is its width
+        env->CallStaticVoidMethod(cls, capture, act->clazz, jint(std::max(a, b)), jint(std::min(a, b)), jfloat(fx), jfloat(fy),
+                                  jfloat(fw), jfloat(fh));
+        if (env->ExceptionCheck()) env->ExceptionDescribe(), env->ExceptionClear();
+    }
+    if (attached) act->vm->DetachCurrentThread();
+}
+
 bool window_minimized() { return !g_visible || !g_window; }
 
 void screen_size(uint32_t& w, uint32_t& h) {

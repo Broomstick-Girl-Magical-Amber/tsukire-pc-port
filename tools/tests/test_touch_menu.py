@@ -18,6 +18,8 @@ pad hook. Checks:
   - after a controller: nothing drawn, and a touch on the hidden button is the game's (then the buttons come back)
   - the system Back (down and up in the same instant): B / Y for at least 100 ms; from a controller: B, as before
   - NX_TOUCH_MENU=0: nothing drawn, every finger is the game's
+  - the screenshot button: the buttons hide, one request for the picture's rectangle (without the bars), the buttons
+    come back, and nothing of that reaches the game
   - the columns: in the middle of the bars on a 19.5:9 phone, at the edge of the screen on a 16:9 one
 Needs g++ or clang++ on a POSIX host (Linux, WSL, MSYS2). On Windows it runs itself in WSL if there is one (with
 python3 and g++ inside: sudo apt install python3 g++), otherwise it skips.
@@ -190,6 +192,11 @@ namespace tsuki::hud { bool help_bar_tagged() { return g_tagged; } }
 namespace plat {
 PadHook pad_hook = nullptr;
 OverlayIcons overlay_icons = nullptr;
+int g_shots = 0;
+float g_shot_rect[4] = {};
+void screenshot(float fx, float fy, float fw, float fh) {
+    g_shots++, g_shot_rect[0] = fx, g_shot_rect[1] = fy, g_shot_rect[2] = fw, g_shot_rect[3] = fh;
+}
 uint64_t g_now = 1000000000ull;
 uint64_t monotonic_ns() { return g_now; }
 PictureRect picture_rect(uint32_t cw, uint32_t ch) {  // 16:9 in the middle, as nvn_vk.cpp
@@ -266,7 +273,7 @@ static Run tap(float x, float y, int hold_ms = 70) {
     return wait(300, r);
 }
 static int touches() { return g_starts; }
-enum { kLines = 1, kCross, kGear, kBack, kTopBar, kForward, kRewind, kClock, kChevron };
+enum { kLines = 1, kCross, kGear, kBack, kTopBar, kForward, kRewind, kClock, kPlay, kCamera };
 constexpr int kBackKey = 4, kSrcVirtual = 0x301, kSrcGamepad = 0x501;
 
 int main(int argc, char** argv) {
@@ -288,17 +295,19 @@ int main(int argc, char** argv) {
         int before = touches();
         Run r = tap(tx, ty);
         check(touches() == before, "a tap on it: the game gets no touch");
-        check(r.last.icons == 8, "the menu opens: 8 buttons");
-        float fx = 0, fy = 0, rx = 0, ry = 0, gx = 0, gy = 0, mx = 0, my = 0, bx = 0, by = 0, hx = 0, hy = 0, ax = 0, ay = 0;
+        check(r.last.icons == 9, "the menu opens: 9 buttons");
+        float fx = 0, fy = 0, rx = 0, ry = 0, gx = 0, gy = 0, mx = 0, my = 0, bx = 0, by = 0, hx = 0, hy = 0, ax = 0, ay = 0,
+              cx = 0, cy = 0;
         check(find(r.last, kCross, x, y) && std::fabs(x - tx) < 1, "the three lines turn into a cross");
         check(find(r.last, kForward, fx, fy) && find(r.last, kRewind, rx, ry) && find(r.last, kClock, hx, hy) &&
-                  find(r.last, kChevron, ax, ay) && fx > 2340 - 210 && rx > 2340 - 210 && hx > 2340 - 210 &&
+                  find(r.last, kPlay, ax, ay) && fx > 2340 - 210 && rx > 2340 - 210 && hx > 2340 - 210 &&
                   ax > 2340 - 210 && hy < ay && ay < fy && fy < ry,
-              "right bar, top to bottom: dialogue log, auto, fast forward, rewind");
+              "right bar, top to bottom: dialogue log, auto, (screenshot), fast forward, rewind");
+        check(find(r.last, kCamera, cx, cy) && cx > 2340 - 210 && ay < cy && cy < fy, "the screenshot button between auto and fast forward");
         check(find(r.last, kGear, gx, gy) && find(r.last, kTopBar, mx, my) && find(r.last, kBack, bx, by) && ty < my &&
                   my < gy && gy < by && by < 1080 && std::fabs(gx - tx) < 1 && std::fabs(bx - tx) < 1,
               "left column: the button, mini menu, system menu, back (top to bottom)");
-        check(std::fabs((ay + fy) / 2 - 540) < 2, "the right column around mid height");
+        check(std::fabs(cy - 540) < 2 && std::fabs((hy + ry) / 2 - 540) < 2, "the right column around mid height");
         for (size_t k = 0; k < r.last.icons; k++) {
             const float rr = r.last.icon[k].r * 1080;
             const float cx = r.last.icon[k].x * 2340;
@@ -330,7 +339,7 @@ int main(int argc, char** argv) {
         test_finger_move(1, fx - 400, fy + 300);  // slides off the button: still held
         r = wait(300, r);
         check(r.zr == r.frames && r.zl == 0, "fast forward: ZR every frame while the finger is down, also off the button");
-        check(r.last.icons == 8, "the menu stays open");
+        check(r.last.icons == 9, "the menu stays open");
         before = touches();
         test_finger_down(2, 1170, 540);  // a second finger on the game
         Run g = wait(70);
@@ -362,10 +371,43 @@ int main(int argc, char** argv) {
         check(r.last.icons == 1, "and the button comes back");
         return fails ? 1 : 0;
     }
+    if (sc == "shot") {  // the screenshot button: hide, ask once for the picture, wait, show again
+        check(find(f, kLines, tx, ty), "closed: the button");
+        Run r = tap(tx, ty);
+        float cx = 0, cy = 0, gx = 0, gy = 0;
+        check(find(r.last, kCamera, cx, cy) && find(r.last, kGear, gx, gy), "open: the camera button is there");
+        int before = touches();
+        test_finger_down(1, cx, cy);
+        r = {};
+        int hidden = 0, first = -1;
+        for (int i = 0; i < 40; i++) {
+            Frame fr = frame();
+            r.frames++;
+            if (plat::g_shots && first < 0) first = i;
+            hidden += fr.icons == 0;
+            r.y += !!(fr.buttons & plat::kY), r.b += !!(fr.buttons & plat::kB), r.x += !!(fr.buttons & plat::kX),
+                r.l += !!(fr.buttons & plat::kL), r.zr += !!(fr.buttons & plat::kZR), r.zl += !!(fr.buttons & plat::kZL);
+            if (i == 2) test_finger_up(1);
+        }
+        check(plat::g_shots == 1, "one screenshot is asked for");
+        check(first >= 4 && first <= 14, "not before the buttons were hidden for a few frames");
+        check(std::fabs(plat::g_shot_rect[0] - 210.0f / 2340) < 0.002f && std::fabs(plat::g_shot_rect[1]) < 0.002f &&
+                  std::fabs(plat::g_shot_rect[2] - 1920.0f / 2340) < 0.002f && std::fabs(plat::g_shot_rect[3] - 1) < 0.002f,
+              "it asks for the picture only (the bars left out)");
+        check(hidden >= 20 && hidden < 40, "nothing is drawn while it is taken, and the buttons come back");
+        check(r.y == 0 && r.b == 0 && r.x == 0 && r.l == 0 && r.zr == 0 && r.zl == 0 && touches() == before,
+              "no pad button and no touch for the game from that tap");
+        r = wait(100);
+        check(r.last.icons == 1 && r.last.icon[0].icon == kLines, "afterwards: the closed menu, only its button");
+        // a tap while the buttons are hidden is the game's
+        r = tap(tx, ty);
+        check(r.last.icons == 9 && plat::g_shots == 1, "the button works again: the menu opens, no new screenshot");
+        return fails ? 1 : 0;
+    }
     if (sc == "narrow") {  // a 16:9 phone: no bars
         check(find(f, kLines, tx, ty) && tx > 50 && tx < 120 && ty < 0.15f * 1080, "16:9: the button at the top left edge");
         Run r = tap(tx, ty);
-        check(r.last.icons == 8, "16:9: the menu opens");
+        check(r.last.icons == 9, "16:9: the menu opens");
         check(find(r.last, kForward, x, y) && x > 1920 - 120 && x < 1920, "16:9: fast forward at the right edge");
         return fails ? 1 : 0;
     }
@@ -402,7 +444,7 @@ int main(int argc, char** argv) {
         float mx0 = 0, my0 = 0;
         check(find(f, kLines, mx0, my0) && mx0 > 2340 - 210, "mirrored: the button in the right bar");
         Run r = tap(mx0, my0);
-        check(r.last.icons == 8, "mirrored: the button on the right side");
+        check(r.last.icons == 9, "mirrored: the button on the right side");
         bool inside = true;
         for (size_t k = 0; k < r.last.icons; k++)
             inside = inside && r.last.icon[k].y - r.last.icon[k].r >= 0 && r.last.icon[k].y + r.last.icon[k].r <= 1;
@@ -468,7 +510,7 @@ def main():
             print("warning: " + w)
         clean = ("NX_TOUCH_MENU", "NX_TOUCH_MENU_SIZE", "NX_TOUCH_MENU_MIRROR", "NX_BACK_SMART", "NX_TOUCH_GESTURES",
                  "NX_INPUT_TRACE", "TEST_LOG")
-        for sc, env in [("wide", {}), ("narrow", {}), ("back", {}), ("back_plain", {"NX_BACK_SMART": "0"}),
+        for sc, env in [("wide", {}), ("narrow", {}), ("shot", {}), ("back", {}), ("back_plain", {"NX_BACK_SMART": "0"}),
                         ("big", {"NX_TOUCH_MENU_SIZE": "160", "NX_TOUCH_MENU_MIRROR": "1"}),
                         ("off", {"NX_TOUCH_MENU": "0"})]:
             e = {k: v for k, v in os.environ.items() if k not in clean}

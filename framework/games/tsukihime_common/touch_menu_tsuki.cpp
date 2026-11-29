@@ -4,13 +4,17 @@
 // a second tap closes it):
 //   left column (from the top): [the button], mini menu at the top (Up), system menu (Y), back (B in a submenu, Y
 //                               elsewhere, as the system Back: hle_hid_tsuki.cpp)
-//   right column (from the top, around mid height): dialogue log (X), auto mode on / off (L), fast forward while
-//                               held (ZR), rewind while held (ZL)
+//   right column (from the top, around mid height): dialogue log (X), auto mode on / off (L), screenshot, fast
+//                               forward while held (ZR), rewind while held (ZL)
 // With bars at the sides of the picture (a phone wider than 16:9) the columns go in the middle of each bar; without them,
 // at the edge of the screen, over the picture. The game's own touch screen keeps working: only a finger that goes down
 // on a drawn button is the menu's (platform_android_input.cpp, plat::touch_claim); every other finger is the game's.
 // The buttons hide while a controller is in use and come back with the next touch (a touch on a hidden button is the
 // game's).
+//
+// The screenshot button: the buttons hide for a few frames, plat::screenshot (platform_android.cpp: the Java class
+// Screenshot copies the window with PixelCopy, cuts the picture out of it, saves a PNG in Pictures/Tsukihime and shows
+// a toast) is asked for the picture's rectangle, and the buttons come back a moment later.
 //
 // config.txt: NX_TOUCH_MENU=0 (off: nothing drawn, every finger is the game's), NX_TOUCH_MENU_SIZE=50..160 (percent),
 // NX_TOUCH_MENU_OPACITY=10..100 (percent), NX_TOUCH_MENU_MIRROR=1 (the columns swap sides), NX_TOUCH_MENU_Y=0..40
@@ -32,13 +36,17 @@
 namespace nx::tsuki::touch_menu {
 namespace {
 
-enum Action { kToggle, kMenu, kMini, kBack, kHistory, kAuto, kForward, kRewind, kActions };
+enum Action { kToggle, kMenu, kMini, kBack, kHistory, kAuto, kShot, kForward, kRewind, kActions };
 // The icons of the present shader (nvn_present.cpp, AP_TOUCH_MENU)
 enum Icon : uint32_t {
-    kIconLines = 1, kIconCross, kIconGear, kIconBack, kIconTopBar, kIconForward, kIconRewind, kIconClock, kIconChevron
+    kIconLines = 1, kIconCross, kIconGear, kIconBack, kIconTopBar, kIconForward, kIconRewind, kIconClock, kIconPlay,
+    kIconCamera
 };
 const char* const kNames[kActions] = {"menu tactil", "menu de sistema", "mini menu", "atras", "historial", "auto",
-                                      "avanzar", "retroceder"};
+                                      "captura", "avanzar", "retroceder"};
+constexpr uint64_t kShotHideNs = 150000000;  // buttons hidden at least this long (and kShotHideFrames frames) before
+constexpr int kShotHideFrames = 4;           // the picture is copied: the compositor must show a frame without them
+constexpr uint64_t kShotWaitNs = 450000000;  // and kept hidden this long after the request (PixelCopy is asynchronous)
 
 struct Button {
     Action act;
@@ -77,10 +85,12 @@ size_t layout(float aspect, float bar, Button* out) {
     out[n++] = {kMini, lx, y + step, r};
     out[n++] = {kMenu, lx, y + 2 * step, r};
     out[n++] = {kBack, lx, y + 3 * step, r};
-    out[n++] = {kHistory, rx, 0.5f - 1.5f * step, r};
-    out[n++] = {kAuto, rx, 0.5f - 0.5f * step, r};
-    out[n++] = {kForward, rx, 0.5f + 0.5f * step, big};
-    out[n++] = {kRewind, rx, 0.5f + 1.5f * step, big};
+    const float rstep = std::min(step, (0.5f - margin - big) / 2);  // five buttons in the right column: all on screen
+    out[n++] = {kHistory, rx, 0.5f - 2 * rstep, r};
+    out[n++] = {kAuto, rx, 0.5f - rstep, r};
+    out[n++] = {kShot, rx, 0.5f, r};
+    out[n++] = {kForward, rx, 0.5f + rstep, big};
+    out[n++] = {kRewind, rx, 0.5f + 2 * rstep, big};
     return n;
 }
 
@@ -96,6 +106,10 @@ struct Finger {
 std::vector<Finger> g_fingers;
 uint32_t g_taps[kActions] = {};
 uint64_t g_lit_until[kActions] = {};
+// The screenshot in progress: 0 none, 1 the buttons are hiding, 2 asked for, the buttons still hidden
+int g_shot = 0;
+uint64_t g_shot_t0 = 0;
+int g_shot_frames = 0;
 
 bool down_on(Action a) {
     for (const Finger& f : g_fingers)
@@ -124,6 +138,7 @@ bool claim(plat::TouchPhase phase, int32_t id, float x, float y, float w, float 
         g_taps[a]++;
         g_lit_until[a] = plat::monotonic_ns() + 160000000;
         if (a == kToggle) g_open = !g_open;
+        if (a == kShot) g_shot = 1, g_shot_t0 = plat::monotonic_ns(), g_shot_frames = 0, g_open = false;
         if (trace_on())
             log("touch menu: %s%s", kNames[a], a == kToggle ? (g_open ? " (abierto)" : " (cerrado)") : "");
         return true;
@@ -140,7 +155,7 @@ size_t overlay(plat::OverlayIcon* out, size_t max, const float picture[4], float
     if (!enabled()) return 0;
     const bool shown = !plat::controller_in_use();  // before g_m: claim runs with the platform's lock held
     std::lock_guard lk(g_m);
-    g_shown = shown;
+    g_shown = shown && !g_shot;  // while a screenshot is taken nothing is drawn: nothing can be pressed
     if (!shown) return 0;
     static bool said = false;
     if (!said) {
@@ -148,11 +163,22 @@ size_t overlay(plat::OverlayIcon* out, size_t max, const float picture[4], float
         log("touch menu: on (NX_TOUCH_MENU=0 turns it off; size %d%%, opacity %d%%)",
             env_int("NX_TOUCH_MENU_SIZE", 100, 50, 160), int(opacity * 100 + 0.5f));
     }
+    const uint64_t now = plat::monotonic_ns();
+    if (g_shot == 1 && ++g_shot_frames >= kShotHideFrames && now - g_shot_t0 >= kShotHideNs) {
+        // The picture, as a fraction of the window (upright uv): the whole screen when there are no bars.
+        if (trace_on()) log("touch menu: captura de pantalla");
+        plat::screenshot(picture ? picture[0] : 0.0f, picture ? picture[1] : 0.0f, picture ? picture[2] : 1.0f,
+                         picture ? picture[3] : 1.0f);
+        g_shot = 2, g_shot_t0 = now;
+    } else if (g_shot == 2 && now - g_shot_t0 >= kShotWaitNs) {
+        g_shot = 0;
+        g_shown = shown;
+    }
+    if (g_shot) return 0;
     Button b[kActions];
     const size_t n = layout(aspect, picture ? picture[0] : 0.0f, b);
-    const uint64_t now = plat::monotonic_ns();
-    static const uint32_t kIcons[kActions] = {kIconLines, kIconGear, kIconTopBar, kIconBack,
-                                              kIconClock, kIconChevron, kIconForward, kIconRewind};
+    static const uint32_t kIcons[kActions] = {kIconLines, kIconGear, kIconTopBar, kIconBack, kIconClock,
+                                              kIconPlay,  kIconCamera, kIconForward, kIconRewind};
     size_t k = 0;
     for (size_t i = 0; i < n && k < max; i++) {
         const Action a = b[i].act;

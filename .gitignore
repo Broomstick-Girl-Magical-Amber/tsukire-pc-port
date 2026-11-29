@@ -115,6 +115,10 @@
 !/utils/hud_sliced/xbox/xbox_r03_c03.png
 !/utils/hud_sliced/xbox/xbox_r04_c02.png
 !/utils/hud_sliced/xbox/xbox_r05_c00.png
+# AP_TOUCH_MENU: the images of the touch menu's buttons (tools/hud/build_touch_icons.py)
+!/utils/hud_sliced/touch/
+/utils/hud_sliced/touch/*
+!/utils/hud_sliced/touch/*.png
 !/utils/hud_sliced/ps/
 /utils/hud_sliced/ps/*
 !/utils/hud_sliced/ps/ps_r01_c00.png

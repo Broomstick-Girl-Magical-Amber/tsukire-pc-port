@@ -261,6 +261,7 @@ $Markers = @(
     @('both', 'framework\games\tsukihime_common\hud_android.cpp', 'AP_ANDROID_KEYBOARD', 'apply_android_keyboard.py', $false),
     @('both', 'framework\runtime\src\nvn\nvn_upload.cpp', 'AP_HUD_GLYPHS', 'apply_hud_glyphs.py', $false),
     @('both', 'framework\runtime\src\platform.h', 'AP_TOUCH_MENU', 'apply_touch_menu.py', $false),
+    @('both', 'framework\runtime\src\platform_android.cpp', 'AP_TOUCH_MENU', 'apply_touch_menu.py', $false),
     @('both', 'framework\runtime\src\platform_android_input.cpp', 'AP_TOUCH_MENU', 'apply_touch_menu.py', $false),
     @('both', 'framework\runtime\src\nvn\nvn_present.cpp', 'AP_TOUCH_MENU', 'apply_touch_menu.py', $false),
     @('both', 'framework\games\tsukihime_common\hle_hid_tsuki.cpp', 'AP_TOUCH_MENU', 'apply_touch_menu.py', $false),

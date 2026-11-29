@@ -150,10 +150,14 @@ struct SystemBack {
 };
 void read_system_back(SystemBack& b);
 bool controller_in_use();  // the last input came from a controller, not a finger (drawn buttons hide)
+// A screenshot of the game's picture (the camera button): its place as a fraction of the window (upright uv). The Java
+// class Screenshot (android/java) copies the window with PixelCopy, cuts the picture out, saves a PNG in
+// Pictures/Tsukihime and shows a toast. platform_android.cpp; any thread.
+void screenshot(float fx, float fy, float fw, float fh);
 #endif
 // AP_TOUCH_MENU: icons the present pass draws over the picture (nvn_present.cpp), from a game's hook: x, y in upright uv
 // (0..1 across the screen), r a fraction of its height, alpha 0..1, icon one the present shader knows (1 three lines,
-// 2 cross, 3 gear, 4 arrow left, 5 top bar, 6 fast forward, 7 rewind, 8 clock, 9 play), lit 0..1 (pressed). picture: where the game's
+// 2 cross, 3 gear, 4 arrow left, 5 top bar, 6 fast forward, 7 rewind, 8 clock, 9 play, 10 camera), lit 0..1 (pressed). picture: where the game's
 // picture sits (x0, y0, w, h in uv); aspect: the screen's width / height. Null (the default, touch_layout.cpp): none.
 struct OverlayIcon {
     float x, y, r, alpha;

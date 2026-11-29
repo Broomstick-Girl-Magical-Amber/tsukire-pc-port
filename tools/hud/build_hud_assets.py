@@ -7,6 +7,7 @@
   help_key_xbox.bc7    Xbox atlas, raw BC7 blocks (384x256, row-major)  from utils/hud_sliced/xbox (slice_sheet.py)
   help_key_ps.bc7      PlayStation atlas, same                         from utils/hud_sliced/ps
   keyboard_tiles.bin   keyboard tiles (build_keyboard_tiles.py)         from utils/KeyboardButtons/keyboard-input-icons
+  touch_icons.bin      the touch menu's buttons (Android), one atlas         from utils/hud_sliced/touch (build_touch_icons.py)
   manual_<hash>.bin    the controls table (conf_manual*) of each variant found, with its icon column erased, and the
                        icons to stamp on it (build_manual.py). Made from the user's own romfs; it stays in the data root.
 The game's own help bar icons (Switch) are not copied anywhere: they stay in the romfs; for them only hashes are written.
@@ -187,6 +188,18 @@ def build_pad_atlas(root, dev, out, force):
     print(f"  {os.path.basename(out)}: {len(data)} bytes")
 
 
+def build_touch(root, out, force):
+    import build_touch_icons
+    inputs = build_touch_icons.sources(root) + scripts("build_touch_icons.py")
+    if not force and newer(out, inputs):
+        print(f"  {os.path.basename(out)}: up to date")
+        return
+    if not force and from_other_edition(root, out, inputs):  # AP_HUD_FAST
+        return
+    if build_touch_icons.build(root, out):
+        print(f"  {os.path.basename(out)}: {os.path.getsize(out)} bytes")
+
+
 def build_keyboard(root, out, force):
     import build_keyboard_tiles
     icons = os.path.join(root, "utils", "KeyboardButtons", "keyboard-input-icons")
@@ -227,6 +240,7 @@ def build_parallel(root, edition, out_dir, force, jobs):
     tasks = [("keyboard tiles", build_keyboard, (root, os.path.join(out_dir, "keyboard_tiles.bin"), force))]  # the longest first
     for t in tables:
         tasks.append((f"controls table manual_{t[4]:016x}", build_manual_variant, t))
+    tasks.append(("touch buttons", build_touch, (root, os.path.join(out_dir, "touch_icons.bin"), force)))
     for dev in ("xbox", "ps"):
         tasks.append((f"{dev} atlas", build_pad_atlas, (root, dev, os.path.join(out_dir, f"help_key_{dev}.bc7"), force)))
     workers = max(1, min(jobs, len(tasks)))
@@ -275,6 +289,7 @@ def main():
         for dev in ("xbox", "ps"):
             build_pad_atlas(root, dev, os.path.join(out_dir, f"help_key_{dev}.bc7"), a.force)
         build_keyboard(root, os.path.join(out_dir, "keyboard_tiles.bin"), a.force)
+        build_touch(root, os.path.join(out_dir, "touch_icons.bin"), a.force)
         return 0
     return build_parallel(root, a.edition, out_dir, a.force, jobs)
 
