@@ -29,6 +29,7 @@
 
 #include "input_tsuki.h"
 #include "hud_glyphs.h"  // AP_HUD_GLYPHS
+#include "touch_menu_tsuki.h"  // AP_TOUCH_MENU
 #include "platform.h"
 
 #ifdef NX_TITLE_CLICK  // AP_TITLE_CLICK (apply_title_click.py): a click on the title logo (title_bg.cpp)
@@ -203,6 +204,71 @@ void touch_pad(plat::PadState& p) {
 }
 #endif
 
+#if defined(__ANDROID__)
+// AP_TOUCH_MENU (apply_touch_menu.py): "back" (the system Back and the touch menu's back button) goes back the way the
+// right mouse button does on PC (apply_mouse_back.py): B while the help bar is on screen (a submenu), Y elsewhere (the system
+// menu: opens it in the text, closes it inside). Without the help bar's tag (NX_HUD_GLYPHS=off, a help_key the HUD does
+// not know), with NX_MOUSE_BACK=0 (no scan) or with NX_BACK_SMART=0: always B. Decided when the press starts.
+extern "C" bool nx_help_bar_visible();  // nvn_draw.cpp (apply_mouse_back.py)
+
+uint64_t back_bits(const char* who) {
+    static const bool smart = env_on("NX_BACK_SMART", true) && env_on("NX_MOUSE_BACK", true);
+#ifdef NX_HUD_GLYPHS
+    const bool tagged = tsuki::hud::help_bar_tagged();
+#else
+    const bool tagged = false;
+#endif
+    const bool b = !smart || !tagged || nx_help_bar_visible();
+    if (trace_on())
+        log("hid: %s -> %s", who, b ? (smart && tagged ? "B (barra de ayuda visible)" : "B") : "Y (sin barra de ayuda)");
+    return b ? plat::kB : plat::kY;
+}
+
+constexpr uint64_t kBackPress = 100000000;  // at least 100 ms: a Back gesture goes down and up in the same instant
+
+void back_pad(plat::PadState& p) {
+    plat::SystemBack b;
+    plat::read_system_back(b);
+    static std::mutex m;
+    std::lock_guard lk(m);
+    static bool init = false;
+    static uint32_t seen = 0;
+    static uint64_t until = 0, bits = plat::kB;
+    if (!init) init = true, seen = b.downs;
+    const uint64_t now = plat::monotonic_ns();
+    if (b.downs != seen) seen = b.downs, bits = back_bits("atras de Android"), until = now + kBackPress;
+    if (b.held || now < until) p.buttons |= bits;
+}
+
+// The touch menu's buttons (touch_menu_tsuki.cpp): system menu = Y, back as above, mini menu = Up, dialogue log = X,
+// auto mode = L (each a 120 ms press), rewind = ZL and fast forward = ZR while held.
+void touch_menu_pad(plat::PadState& p) {
+    tsuki::touch_menu::State s;
+    tsuki::touch_menu::read(s);
+    static std::mutex m;
+    std::lock_guard lk(m);
+    constexpr uint64_t kPress = 120000000;
+    static bool init = false;
+    static tsuki::touch_menu::State seen;
+    static uint64_t until[5] = {}, back = plat::kB;
+    if (!init) init = true, seen = s;
+    const uint64_t now = plat::monotonic_ns();
+    if (s.menu != seen.menu) until[0] = now + kPress;
+    if (s.back != seen.back) until[1] = now + kPress, back = back_bits("atras del menu tactil");
+    if (s.mini != seen.mini) until[2] = now + kPress;
+    if (s.history != seen.history) until[3] = now + kPress;
+    if (s.autoplay != seen.autoplay) until[4] = now + kPress;
+    seen = s;
+    if (now < until[0]) p.buttons |= plat::kY;
+    if (now < until[1]) p.buttons |= back;
+    if (now < until[2]) p.buttons |= plat::kUp;
+    if (now < until[3]) p.buttons |= plat::kX;
+    if (now < until[4]) p.buttons |= plat::kL;
+    if (s.forward) p.buttons |= plat::kZR;
+    if (s.rewind) p.buttons |= plat::kZL;
+}
+#endif
+
 // Traza: cada boton del mando que cambia (teclado, mando y mouse juntos), para ver que hace el juego con cada uno.
 void trace_pad(const plat::PadState& p) {
     static uint64_t last = 0;
@@ -223,6 +289,10 @@ void tsuki_pad_hook(plat::PadState& p) {
 #endif
 #if defined(__linux__) && !defined(__ANDROID__)
     mouse_pad(p);  // AP_LINUX_INPUT: right / middle buttons and wheel (input.ini [mouse]), as on Windows
+#endif
+#if defined(__ANDROID__)  // AP_TOUCH_MENU
+    back_pad(p);        // the system Back
+    touch_menu_pad(p);  // the touch menu's buttons
 #endif
 #if defined(__ANDROID__)
     tsuki::keyboard_pad(p);  // AP_ANDROID_KEYBOARD: the physical keyboard (input.ini)

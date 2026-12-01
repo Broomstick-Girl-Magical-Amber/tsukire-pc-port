@@ -98,6 +98,8 @@ const TouchButton* touch_buttons(size_t& count) {
     return wonder ? wonder_buttons().data() : nullptr;
 }
 
+OverlayIcons overlay_icons = nullptr;  // AP_TOUCH_MENU (platform.h): set by a game
+
 uint64_t touch_hit(float x, float y, float aspect) {
     size_t n = 0;
     const TouchButton* b = touch_buttons(n);

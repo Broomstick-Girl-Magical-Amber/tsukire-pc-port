@@ -10,4 +10,8 @@ enum class Device { kSwitch, kXbox, kPs, kKeyboard };
 // nuevo con los del nuevo. Barato si no cambia nada: se puede llamar en cada evento, desde cualquier hilo.
 void note_input(Device d);
 
+// AP_TOUCH_MENU (apply_touch_menu.py): the HUD knows the help bar's atlas (it tags it; nx_help_bar_visible, nvn_draw.cpp,
+// can tell a submenu): false with NX_HUD_GLYPHS=off or without the help_key of the manifest.
+bool help_bar_tagged();
+
 }  // namespace nx::tsuki::hud

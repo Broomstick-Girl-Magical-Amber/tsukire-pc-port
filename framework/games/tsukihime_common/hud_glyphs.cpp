@@ -486,6 +486,10 @@ const bool g_registrado = [] {
 
 }  // namespace
 
+bool help_bar_tagged() {  // AP_TOUCH_MENU (hud_glyphs.h)
+    return config().modo != Modo::kOff && !recursos().hashes.empty();
+}
+
 void note_input(Device d) {
     if (config().modo != Modo::kAuto) return;
     const int antes = g_device.exchange(int(d), std::memory_order_acq_rel);

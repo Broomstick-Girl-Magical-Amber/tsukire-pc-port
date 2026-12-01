@@ -11,6 +11,24 @@ It works on Snapdragon and Mali phones. Some phones with other GPUs **may show a
 - The space required on the phone is the dump (about 21–23 GB), plus about **85 MB** for the port folder.
 - To send by USB (optional): **Enable USB debugging** on the phone (Settings > About phone > Software information > tap *Build number* 7 times; then Developer options > USB debugging). If the PC has no `adb`, Google's Platform-Tools are downloaded to `%LOCALAPPDATA%\tsuki-tools`.
 
+## Touch controls
+
+Touch works as on the Switch: tap to advance or pick, drag, tap the bottom to hide the text. On top of that:
+
+- **Double tap**: confirm (A). **Long press**: system menu. **Two fingers to the left**: dialogue log.
+- **Touch menu**: the round button with three lines at the top left of the screen. Tap it to open (or close) the menu:
+  - left: mini menu at the top, system menu and **back**;
+  - right: **dialogue log**, **auto** (on / off), **screenshot**, then **fast forward** and **rewind**, for as long as you hold them.
+
+  On phones wider than 16:9 the buttons sit in the bars at the sides of the picture. The rest of the screen keeps working as usual. The buttons hide while a controller is in use.
+- **Back** (button or gesture of the phone) and the back button of the menu go back in submenus (Save, Load, Config, flowchart, log) and open or close the system menu elsewhere, like the right mouse button on PC.
+
+The **screenshot** button hides the buttons for a moment, saves a PNG of the game's picture only (no bars at the sides, no buttons) in `Pictures/Tsukihime` (it shows in the gallery) and says so with a message. The copy is made by Android itself, so it is what the screen shows.
+
+The buttons are images: `utils/hud_sliced/touch/<name>.png` and `<name>_lit.png` (pressed). Edit them and recompile the HUD icons (`python tools\hud\build_hud_assets.py --edition global`) to change how they look.
+
+Options in `config.txt` of the edition: `NX_TOUCH_MENU=0` (no touch menu), `NX_TOUCH_MENU_SIZE=50`..`160` (percent), `NX_TOUCH_MENU_OPACITY=10`..`100`, `NX_TOUCH_MENU_MIRROR=1` (columns swapped), `NX_TOUCH_MENU_Y=0`..`40` (height of the button, percent from the top; 0 = as high as it fits), `NX_BACK_SMART=0` (Back is always B).
+
 ## Install with the launcher
 
 1. **Recompile the edition** in Install and recompile > *Windows*, as usual.

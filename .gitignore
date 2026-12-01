@@ -87,6 +87,9 @@
 /tools/hud/slice_sheet.py
 !/framework/games/tsukihime_common/hud_glyphs.cpp
 !/framework/games/tsukihime_common/hud_glyphs.h
+# AP_TOUCH_MENU: the touch menu of Android (apply_touch_menu.py)
+!/framework/games/tsukihime_common/touch_menu_tsuki.cpp
+!/framework/games/tsukihime_common/touch_menu_tsuki.h
 # AP_ROMFS_DIRECT: the RomFS read straight from the dump (apply_romfs_direct.py)
 !/framework/games/tsukihime_common/romfs_direct.cpp
 !/utils/
@@ -112,6 +115,10 @@
 !/utils/hud_sliced/xbox/xbox_r03_c03.png
 !/utils/hud_sliced/xbox/xbox_r04_c02.png
 !/utils/hud_sliced/xbox/xbox_r05_c00.png
+# AP_TOUCH_MENU: the images of the touch menu's buttons (tools/hud/build_touch_icons.py)
+!/utils/hud_sliced/touch/
+/utils/hud_sliced/touch/*
+!/utils/hud_sliced/touch/*.png
 !/utils/hud_sliced/ps/
 /utils/hud_sliced/ps/*
 !/utils/hud_sliced/ps/ps_r01_c00.png
