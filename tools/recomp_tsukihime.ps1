@@ -250,6 +250,8 @@ $Markers = @(
     @('both', 'framework\runtime\src\hle_fs.cpp', 'AP_ROMFS_MODS', 'apply_romfs_mods.py', $false),
     @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_ROMFS_MODS', 'apply_romfs_mods.py', $false),
     @('both', 'framework\runtime\src\nvn\nvn_objects.cpp', 'AP_PACKAGED_LAYOUT', 'apply_packaged_layout.py', $false),
+    @('both', 'framework\runtime\src\nvn\nvn_draw.cpp', 'AP_FEEDBACK_COPY', 'apply_feedback_copy.py', $false),
+    @('both', 'framework\runtime\src\nvn\nvn_pipeline.cpp', 'AP_FEEDBACK_COPY', 'apply_feedback_copy.py', $false),
     @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_PACKAGED_LAYOUT', 'apply_packaged_layout.py', $false),
     @('both', 'framework\runtime\src\nvn\nvn_upload.cpp', 'AP_BC_STAGING', 'apply_bc_staging.py', $false),
     @('both', 'framework\games\tsukihime_common\hud_glyphs.cpp', 'AP_HUD_GLYPHS', 'hud_glyphs.cpp and hud_glyphs.h (in the repo)', $false),

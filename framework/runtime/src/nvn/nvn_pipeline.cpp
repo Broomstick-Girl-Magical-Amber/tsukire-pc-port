@@ -691,10 +691,13 @@ GpuImage* ensure_contents(VkCommandBuffer cb, uint64_t texture) {
     return img;
 }
 
+GpuImage* feedback_shadow(GpuImage* img);  // AP_FEEDBACK_COPY (nvn_draw.cpp): the copy a draw samples
+
 VkImageView sampled_view(VkCommandBuffer cb, uint64_t texture, const ImageShape& shape, const ViewInfo* view,
                          VkImageLayout* layout) {
     *layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     GpuImage* img = ensure_contents(cb, texture);
+    if (img) img = feedback_shadow(img);  // AP_FEEDBACK_COPY: a draw sampling its own target reads a copy
     static uint64_t no_image = 0, incompatible = 0;
     if (!img) {
         if (++no_image % 100000 == 1) log("nvn/vk: dummy sampled: %llu with no image, %llu with an incompatible view",
