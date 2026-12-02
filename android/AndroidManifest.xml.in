@@ -40,6 +40,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- AP_ANDROID_RECOMP_KIT: the check of the phone's own recompilation (RecompProbe.java). The home screen only
+             shows its button when the APK has the recompilation kit (tools/android/build_apk.ps1 -Kit). -->
+        <activity
+            android:name="io.github.tsukire.launcher.RecompProbe"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:screenOrientation="portrait" />
         <!-- The game. Exported: test runs can start it directly (adb shell am start -n @PACKAGE@/android.app.NativeActivity);
              it uses the folder last chosen on the home screen. -->
         <activity

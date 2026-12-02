@@ -68,6 +68,7 @@ public class Home extends Activity {
 
     TextView title, status;
     Button play, pickFolder, pickDump, access, log, cancel, switchEdition;
+    Button recompCheck;  // AP_ANDROID_RECOMP_KIT: opens RecompProbe (only with the recompilation kit in the APK)
     ScrollView statusView, logView;
     TextView logText;
 
@@ -695,6 +696,7 @@ public class Home extends Activity {
         logView.setVisibility(home ? View.GONE : View.VISIBLE);
         cancel.setVisibility(home ? View.GONE : View.VISIBLE);
         for (Button b : new Button[] {play, pickFolder, pickDump, log}) b.setVisibility(home ? View.VISIBLE : View.GONE);
+        recompCheck.setVisibility(home && RecompKit.inApk(this) ? View.VISIBLE : View.GONE);  // AP_ANDROID_RECOMP_KIT
         if (!home) {
             access.setVisibility(View.GONE);
             switchEdition.setVisibility(View.GONE);
@@ -725,7 +727,11 @@ public class Home extends Activity {
             refresh();
         } });
         switchEdition.setVisibility(View.GONE);
-        for (Button b : new Button[] {play, access, pickFolder, switchEdition, pickDump, log, cancel}) page.addView(b);
+        // AP_ANDROID_RECOMP_KIT (apply_android_recomp_kit.py): the check of recompiling on the phone itself.
+        recompCheck = button(t("Comprobar recompilaci\u00f3n en el tel\u00e9fono", "Check recompiling on the phone"), new View.OnClickListener() { public void onClick(View v) {
+            startActivity(new Intent(Home.this, RecompProbe.class));
+        } });
+        for (Button b : new Button[] {play, access, pickFolder, switchEdition, pickDump, log, recompCheck, cancel}) page.addView(b);
 
         status = text("", 14, Color.WHITE);
         status.setTypeface(Typeface.MONOSPACE);
