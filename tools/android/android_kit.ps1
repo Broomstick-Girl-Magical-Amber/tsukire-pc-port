@@ -22,7 +22,8 @@ $KitScripts = @('framework\recomp', 'framework\tools\nso2bin.py', 'framework\too
                 'framework\tools\maxwell\exefs_shaders.py', 'framework\runtime\include', 'tools\internal\romfs_source.py',
                 'tools\internal\mods_nsp.py', 'tools\internal\tsuki_shaders_offline.py', 'resources\fonts',
                 'media\left_border.png', 'media\right_border.png',
-                'tools\internal\recipe.json')
+                'tools\internal\recipe.json',
+                'android\recomp\phone_recomp.py')   # AP_ANDROID_PHONE_RECOMP: the phone's recompilation (stage 2)
 
 # SHA-256 (16 hex digits) of every file under $dir: relative path (with /) + content, in ordinal order of the paths.
 function TreeId([string]$dir) {

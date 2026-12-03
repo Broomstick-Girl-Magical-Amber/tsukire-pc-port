@@ -69,6 +69,7 @@ public class Home extends Activity {
     TextView title, status;
     Button play, pickFolder, pickDump, access, log, cancel, switchEdition;
     Button recompCheck;  // AP_ANDROID_RECOMP_KIT: opens RecompProbe (only with the recompilation kit in the APK)
+    Button recompRun;  // AP_ANDROID_PHONE_RECOMP: opens RecompRun (only with the recompilation kit in the APK)
     ScrollView statusView, logView;
     TextView logText;
 
@@ -694,6 +695,7 @@ public class Home extends Activity {
         boolean home = m == Mode.HOME;
         statusView.setVisibility(home ? View.VISIBLE : View.GONE);
         logView.setVisibility(home ? View.GONE : View.VISIBLE);
+        recompRun.setVisibility(home && RecompKit.inApk(this) ? View.VISIBLE : View.GONE);  // AP_ANDROID_PHONE_RECOMP
         cancel.setVisibility(home ? View.GONE : View.VISIBLE);
         for (Button b : new Button[] {play, pickFolder, pickDump, log}) b.setVisibility(home ? View.VISIBLE : View.GONE);
         recompCheck.setVisibility(home && RecompKit.inApk(this) ? View.VISIBLE : View.GONE);  // AP_ANDROID_RECOMP_KIT
@@ -733,6 +735,11 @@ public class Home extends Activity {
         } });
         for (Button b : new Button[] {play, access, pickFolder, switchEdition, pickDump, log, recompCheck, cancel}) page.addView(b);
 
+        // AP_ANDROID_PHONE_RECOMP (apply_android_phone_recomp.py): recompiling the game on the phone, from the dump.
+        recompRun = button(t("Recompilar en el tel\u00e9fono", "Recompile on the phone"), new View.OnClickListener() { public void onClick(View v) {
+            startActivity(new Intent(Home.this, RecompRun.class));
+        } });
+        page.addView(recompRun);
         status = text("", 14, Color.WHITE);
         status.setTypeface(Typeface.MONOSPACE);
         status.setPadding(0, dp(12), 0, 0);

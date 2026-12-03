@@ -16,6 +16,11 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <!-- AP_ANDROID_PHONE_RECOMP: the recompilation on the phone goes on in the background (RecompService.java). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Vulkan 1.3: dynamic rendering + synchronization2 (the runtime's NX_VK_REQUIRE_13). -->
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x403000" android:required="true" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
@@ -57,5 +62,17 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
             <meta-data android:name="android.app.lib_name" android:value="tsuki_boot" />
         </activity>
+        <!-- AP_ANDROID_PHONE_RECOMP: recompiling the game on the phone (RecompRun.java, RecompService.java), only
+             with the recompilation kit in the APK. -->
+        <activity
+            android:name="io.github.tsukire.launcher.RecompRun"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:screenOrientation="portrait" />
+        <service
+            android:name="io.github.tsukire.launcher.RecompService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>
