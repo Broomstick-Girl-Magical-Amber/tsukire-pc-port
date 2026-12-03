@@ -17,11 +17,12 @@
 # everything else of the pack except what only the PC uses.
 $KitSysrootLibs = @('crtbegin_so.o', 'crtend_so.o', 'libc.so', 'libm.so', 'libdl.so', 'liblog.so', 'libandroid.so',
                     'libmediandk.so', 'libaaudio.so', 'libz.so')
-# The scripts the recompilation runs (relative to the root of the repo; folders are taken whole, *.py only for recomp).
+# The scripts the recompilation runs and the recipe of the port (relative to the root of the repo; folders are taken whole).
 $KitScripts = @('framework\recomp', 'framework\tools\nso2bin.py', 'framework\tools\maxwell\containers.py',
                 'framework\tools\maxwell\exefs_shaders.py', 'framework\runtime\include', 'tools\internal\romfs_source.py',
                 'tools\internal\mods_nsp.py', 'tools\internal\tsuki_shaders_offline.py', 'resources\fonts',
-                'media\left_border.png', 'media\right_border.png')
+                'media\left_border.png', 'media\right_border.png',
+                'tools\internal\recipe.json')
 
 # SHA-256 (16 hex digits) of every file under $dir: relative path (with /) + content, in ordinal order of the paths.
 function TreeId([string]$dir) {
