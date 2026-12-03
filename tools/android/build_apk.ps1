@@ -44,6 +44,8 @@ try {
     $fw = Under $Root 'framework'
     $out = Under $Root '_android\apk'
     $apkFinal = Under $Root '_android\tsukihime.apk'
+    # AP_ANDROID_RECOMP_APK: with the kit, its own name (both APKs are published; the same app, one over the other)
+    if ($Kit) { $apkFinal = Under $Root '_android\tsukihime_recomp.apk' }
 
     Step 'Tsukihime for Android'
     $sdkDir = FindSdk $Sdk

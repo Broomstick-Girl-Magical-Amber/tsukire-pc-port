@@ -9,6 +9,7 @@
 
   Order of a consolidated release (the port zip carries android_pack.json, so this goes BEFORE it is made):
     1. tools\android\build_apk.ps1 -Edition global -Version <app version>     (and japan if it is published)
+       tools\android\build_apk.ps1 -Kit -Version <app version>   (tsukihime_recomp.apk: recompiles on the phone; AP_ANDROID_RECOMP_APK)
     2. tools\dev\build_android_pack.ps1 -Version <N>
     3. tools\dev\pin_android_release.ps1 -Tag <tag> -ApkVersion <app version>
     4. tools\dev\build_launcher.ps1 -Tag <tag>
@@ -97,3 +98,15 @@ Write-Host '   _prepare\release\tsukire-pc-port.zip'
 Write-Host '   _prepare\release\tsukire-pc-port.zip.sha256'
 Write-Host ("   _android\{0}" -f $packName)
 Write-Host '   _android\tsukihime.apk'
+# AP_ANDROID_RECOMP_APK: the APK with the recompilation kit (not pinned: android_port.ps1 installs tsukihime.apk)
+$recompApk = Join-Path $dir 'tsukihime_recomp.apk'
+if (Test-Path -LiteralPath $recompApk) {
+    if ((Get-Item -LiteralPath $recompApk).LastWriteTimeUtc -lt (Get-Item -LiteralPath $apk).LastWriteTimeUtc.AddHours(-12)) {
+        Write-Host '   _android\tsukihime_recomp.apk   (WARNING: much older than tsukihime.apk: build it again with -Kit -Version' $ApkVersion ')'
+    } else {
+        Write-Host ('   _android\tsukihime_recomp.apk   ({0:n1} MB, sha256 {1})' -f ((Get-Item -LiteralPath $recompApk).Length / 1MB),
+                    (Get-FileHash -LiteralPath $recompApk -Algorithm SHA256).Hash.ToLower())
+    }
+} else {
+    Write-Host '   (no _android\tsukihime_recomp.apk: tools\android\build_apk.ps1 -Kit -Version' $ApkVersion 'makes the APK that recompiles on the phone)'
+}

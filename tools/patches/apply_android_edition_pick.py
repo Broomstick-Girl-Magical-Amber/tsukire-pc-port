@@ -41,7 +41,7 @@ EDITS = [
         if (f != null && isDumpName(path) && !isTheDump(new File(path), src) && otherEditionDump(f, path)) return;  // AP_ANDROID_EDITION_PICK
 '''),
     (HOME,
-     '''    void askAccess() {
+     '''    // ---- views ------------------------------------------------------------------------------------------------------
 ''',
      '''    // AP_ANDROID_EDITION_PICK (apply_android_edition_pick.py): "Elegir dump" with a dump that is not of the edition
     // shown. True when it was handled: the other edition is in the folder and this is its dump (switch to it), or the
@@ -79,7 +79,7 @@ EDITS = [
         return true;
     }
 
-    void askAccess() {
+    // ---- views ------------------------------------------------------------------------------------------------------
 '''),
 ]
 
