@@ -23,6 +23,8 @@ Apply: cd <root>/framework; private/venv/Scripts/python ../tools/patches/apply_a
 from _patch import run
 
 MARK = "AP_ANDROID_RECOMP_KIT"
+CONSOLIDATED = ("part of the tree for good: apply_android_home_tidy.py (AP_ANDROID_HOME_TIDY) removes the "
+                "check's button and activity on top of its text")
 APK = "../tools/android/build_apk.ps1"
 MANIFEST = "../android/AndroidManifest.xml.in"
 HOME = "../android/java/io/github/tsukire/launcher/Home.java"

@@ -108,7 +108,7 @@ public class RecompService extends Service {
         es = Locale.getDefault().getLanguage().equals("es");
         channel();
         // FOREGROUND_SERVICE_TYPE_DATA_SYNC (1): as a number, for any android.jar the APK is built with
-        startForeground(NOTE_ID, note(t("Preparando la recompilación", "Preparing the recompilation"), "", 0, 0, true), 1);
+        startForeground(NOTE_ID, note(t("Preparando la recompilaci\u00f3n", "Preparing the recompilation"), "", 0, 0, true), 1);
         if (state.running || intent == null) return START_NOT_STICKY;
         final String folder = intent.getStringExtra(EXTRA_FOLDER);
         final String edition = intent.getStringExtra(EXTRA_EDITION);
@@ -128,7 +128,7 @@ public class RecompService extends Service {
 
     // Android 15+: the 6 hours of a dataSync service are over. Stopped as a cancel (resumed by the next run).
     public void onTimeout(int startId, int fgsType) {
-        state.line(t("Android detuvo la recompilación (límite de tiempo de un servicio).", "Android stopped the recompilation (time limit of a service)."));
+        state.line(t("Android detuvo la recompilaci\u00f3n: l\u00edmite de tiempo de un servicio.", "Android stopped the recompilation: time limit of a service."));
         cancel();
     }
 
@@ -160,7 +160,7 @@ public class RecompService extends Service {
             RecompKit kit = new RecompKit(this);
             // 0. the kit's files (only the first time, or after an update of the app)
             s.step = 0;
-            s.stepText = t("Preparando el kit de recompilación", "Preparing the recompilation kit");
+            s.stepText = t("Preparando el kit de recompilaci\u00f3n", "Preparing the recompilation kit");
             update();
             kit.unpack(new RecompKit.Progress() { public void unpacking(String part, int files, int total) {
                 s.done = files;
@@ -198,7 +198,7 @@ public class RecompService extends Service {
             if (cancelAsked) p.destroy();
             try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String l; (l = r.readLine()) != null; ) {
-                    lg.write((l + "\n").getBytes(StandardCharsets.UTF_8));
+                    if (!l.startsWith("@@ PROGRESS ")) lg.write((l + "\n").getBytes(StandardCharsets.UTF_8));   // progress: on screen only
                     parse(s, l);
                 }
             }
@@ -206,7 +206,7 @@ public class RecompService extends Service {
             process = null;
             if (s.result.isEmpty()) {
                 s.result = cancelAsked ? "cancelled" : "fail";
-                s.message = cancelAsked ? "" : t("el proceso terminó sin resultado (código ", "the process ended without a result (code ") + code + ")";
+                s.message = cancelAsked ? "" : t("el proceso termin\u00f3 sin resultado, c\u00f3digo ", "the process ended without a result, code ") + code;
             }
         } catch (InterruptedException e) {
             s.result = "cancelled";
@@ -227,8 +227,47 @@ public class RecompService extends Service {
         s.endedMs = System.currentTimeMillis();
         if (s.result.equals("ok") && !s.edition.isEmpty())
             getSharedPreferences("launcher", MODE_PRIVATE).edit().putString("edition", s.edition).apply();
+        if (s.result.equals("ok") && !s.message.isEmpty()) {
+            try {
+                writeStamp(this, new File(s.message));
+            } catch (Exception e) {
+                s.line(t("No se pudo anotar la versi\u00f3n: ", "Could not note the version: ") + e);
+            }
+        }
         s.running = false;
         finish();
+    }
+
+    // ---- which version of the port the game's library was recompiled with ------------------------------------------
+    // <lib>.version, next to lib<game>.so: the ids of the kit's "pack" (the runtime and libraries) and "scripts" (the
+    // recompiler, the recipe, the runtime headers) parts it was made with, and the library's size and date. Another APK
+    // with other parts means the library is from an older version of the port; a library that changed since (copied
+    // from the PC) is not judged.
+
+    static File stampFile(File lib) { return new File(lib.getPath() + ".version"); }
+
+    static String kitIds(Context ctx) throws Exception {
+        RecompKit kit = new RecompKit(ctx);
+        return "pack=" + kit.partInfo("pack").getString("id") + " scripts=" + kit.partInfo("scripts").getString("id");
+    }
+
+    static String libId(File lib) { return lib.length() + ":" + lib.lastModified(); }
+
+    static void writeStamp(Context ctx, File lib) throws Exception {
+        RecompKit.writeText(stampFile(lib), kitIds(ctx) + " lib=" + libId(lib) + "\n");
+    }
+
+    // True when the library was recompiled on the phone with another version of the port than this APK's.
+    static boolean outdated(Context ctx, File lib) {
+        try {
+            if (!RecompKit.inApk(ctx) || !lib.isFile() || !stampFile(lib).isFile()) return false;
+            String st = RecompKit.readText(stampFile(lib)).trim();
+            int at = st.lastIndexOf(" lib=");
+            if (at < 0 || !st.substring(at + 5).equals(libId(lib))) return false;   // the library changed since: not ours
+            return !st.substring(0, at).equals(kitIds(ctx));
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     static void add(List<String> cmd, String k, String v) {
@@ -303,8 +342,8 @@ public class RecompService extends Service {
     String stepText(String name, String english) {
         if (!es) return english.isEmpty() ? name : Character.toUpperCase(english.charAt(0)) + english.substring(1);
         switch (name) {
-            case "dump": return "Buscando el dump y su edición";
-            case "prepare": return "Leyendo el dump (tabla del RomFS, exefs, shaders)";
+            case "dump": return "Buscando el dump y su edici\u00f3n";
+            case "prepare": return "Leyendo el dump: tabla del RomFS, exefs y shaders";
             case "verify": return "Comprobando main";
             case "analysis": return "Analizando main y sdk";
             case "recompile": return "Recompilando main y sdk";
@@ -325,7 +364,7 @@ public class RecompService extends Service {
         lastNote = now;
         State s = state;
         String title = t("Recompilando ", "Recompiling ") + s.step + "/" + s.steps;
-        String text = s.stepText + (s.total > 0 ? String.format(Locale.ROOT, " (%d/%d)", s.done, s.total) : "");
+        String text = s.stepText + (s.total > 0 ? String.format(Locale.ROOT, ": %d/%d", s.done, s.total) : "");
         nm().notify(NOTE_ID, note(title, text, (int) Math.min(s.done, Integer.MAX_VALUE), (int) Math.min(s.total, Integer.MAX_VALUE), true));
     }
 
@@ -333,13 +372,13 @@ public class RecompService extends Service {
         State s = state;
         String title, text;
         if (s.result.equals("ok")) {
-            title = t("Recompilación terminada", "Recompilation finished");
+            title = t("Recompilaci\u00f3n terminada", "Recompilation finished");
             text = t("Ya puedes jugar desde el inicio.", "You can play from the home screen.");
         } else if (s.result.equals("cancelled")) {
-            title = t("Recompilación detenida", "Recompilation stopped");
-            text = t("La próxima sigue desde donde quedó.", "The next one goes on from where it stopped.");
+            title = t("Recompilaci\u00f3n detenida", "Recompilation stopped");
+            text = t("La pr\u00f3xima sigue desde donde qued\u00f3.", "The next one goes on from where it stopped.");
         } else {
-            title = t("La recompilación falló", "The recompilation failed");
+            title = t("La recompilaci\u00f3n fall\u00f3", "The recompilation failed");
             text = s.message;
         }
         stopForeground(2);   // STOP_FOREGROUND_DETACH: the last notification stays
@@ -351,7 +390,7 @@ public class RecompService extends Service {
     NotificationManager nm() { return (NotificationManager) getSystemService(NOTIFICATION_SERVICE); }
 
     void channel() {
-        NotificationChannel c = new NotificationChannel(CHANNEL, t("Recompilación", "Recompilation"), NotificationManager.IMPORTANCE_LOW);
+        NotificationChannel c = new NotificationChannel(CHANNEL, t("Recompilaci\u00f3n", "Recompilation"), NotificationManager.IMPORTANCE_LOW);
         nm().createNotificationChannel(c);
     }
 

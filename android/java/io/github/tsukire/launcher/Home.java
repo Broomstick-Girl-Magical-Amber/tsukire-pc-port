@@ -68,7 +68,7 @@ public class Home extends Activity {
 
     TextView title, status;
     Button play, pickFolder, pickDump, access, log, cancel, switchEdition;
-    Button recompCheck;  // AP_ANDROID_RECOMP_KIT: opens RecompProbe (only with the recompilation kit in the APK)
+    Button send;  // AP_ANDROID_HOME_TIDY: shares nx.log (with "Show nx.log")
     Button recompRun;  // AP_ANDROID_PHONE_RECOMP: opens RecompRun (only with the recompilation kit in the APK)
     ScrollView statusView, logView;
     TextView logText;
@@ -101,6 +101,13 @@ public class Home extends Activity {
             return;
         }
         super.onBackPressed();
+    }
+
+    // AP_ANDROID_ROTATE (apply_android_rotate.py): the phone turned (the manifest's configChanges: no restart).
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        AutoRotate.changed(this);
     }
 
     // ---- texts ------------------------------------------------------------------------------------------------------
@@ -378,6 +385,12 @@ public class Home extends Activity {
         }
         String f = folder();
         if (f == null || !new File(f).isDirectory()) {
+            if (RecompKit.inApk(this))  // AP_ANDROID_HOME_TIDY: the game can be made here
+                say(t("Elige la carpeta del port: una con tu dump .xci/.nsp y prod.keys adentro, para recompilar el juego "
+                    + "en el tel\u00e9fono, o la que copiaste del PC con data/" + dataSub().substring(5) + ".",
+                      "Choose the port folder: one with your .xci/.nsp dump and prod.keys inside, to recompile the game "
+                    + "on the phone, or the one copied from the PC with data/" + dataSub().substring(5) + "."), true);
+            else
             say(t("Elige la carpeta del port: la que copiaste del PC, con data/" + dataSub().substring(5) + " adentro.\n"
                 + "(tools/android/phone_data.ps1 la prepara en el PC.)",
                   "Choose the port folder: the one copied from the PC, with data/" + dataSub().substring(5) + " inside.\n"
@@ -431,6 +444,11 @@ public class Home extends Activity {
         s.append(check(spirv, t("shaders (spirv)", "shaders (spirv)")));
         s.append(check(font, t("fuente (fonts/shared_0.ttf)", "font (fonts/shared_0.ttf)")));
         s.append(check(new File(root, "hud/manifest.txt").isFile(), t("iconos del HUD (opcional)", "HUD icons (optional)")));
+        if (RecompService.outdated(this, libSrc))  // AP_ANDROID_LIB_CHECK: recompiled with an older version of the port
+            s.append(t("\nHay una versi\u00f3n nueva del port: toca \"Recompilar en el tel\u00e9fono\" para actualizar el "
+                     + "c\u00f3digo del juego. Mientras, puedes jugar con el anterior.\n",
+                       "\nThere is a new version of the port: tap \"Recompile on the phone\" to update the game code. "
+                     + "Meanwhile, you can play with the old one.\n"));
         if (src != null && src.programId != programId()) {
             s.append(t("\nLa tabla (romfs_source.bin) es de otra edici\u00f3n, no de la ", "\nThe table (romfs_source.bin) is from another edition, not the ")
                      + editionName() + ".\n");
@@ -459,7 +477,12 @@ public class Home extends Activity {
                 if (k.isDirectory() && !k.getName().startsWith("_") && !k.getName().startsWith(".")) layers++;
         s.append(t("Mods activos: ", "Active mods: ")).append(layers).append(" (").append(modsSub()).append(")\n");
         boolean ready = data && dump != null;
-        if (!data) s.append(t("\nFaltan datos: vuelve a copiar la carpeta desde el PC (tools/android/phone_data.ps1).",
+        if (!data && RecompKit.inApk(this))  // AP_ANDROID_HOME_TIDY
+            s.append(t("\nFaltan datos: toca \"Recompilar en el tel\u00e9fono\" con tu dump y prod.keys en la carpeta, "
+                     + "o copia la carpeta desde el PC con tools/android/phone_data.ps1.",
+                       "\nData missing: tap \"Recompile on the phone\" with your dump and prod.keys in the folder, "
+                     + "or copy the folder from the PC with tools/android/phone_data.ps1."));
+        else if (!data) s.append(t("\nFaltan datos: vuelve a copiar la carpeta desde el PC (tools/android/phone_data.ps1).",
                               "\nData missing: copy the folder from the PC again (tools/android/phone_data.ps1)."));
         say(s.toString(), !ready || vulkanProblem);
         play.setEnabled(ready && !installing);
@@ -569,6 +592,32 @@ public class Home extends Activity {
     static void writeText(File f, String text) throws Exception {
         try (FileOutputStream o = new FileOutputStream(f)) {
             o.write(text.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    // AP_ANDROID_HOME_TIDY: nx.log to the app the player picks. A copy (the game may still be writing it) in
+    // <cache>/share, given through LogProvider.
+    void sendLog() {
+        String f = folder();
+        if (f == null) return;
+        File nx = new File(dataRoot(f), "nx.log");
+        try {
+            File out = new File(LogProvider.dir(this), "nx.log");
+            out.getParentFile().mkdirs();
+            try (FileInputStream in = new FileInputStream(nx); FileOutputStream o = new FileOutputStream(out)) {
+                byte[] buf = new byte[1 << 16];
+                for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
+            }
+            Uri u = LogProvider.uri(this, "nx.log");
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_STREAM, u);
+            i.putExtra(Intent.EXTRA_SUBJECT, "nx.log");
+            i.setClipData(android.content.ClipData.newRawUri("nx.log", u));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(i, t("Enviar nx.log", "Send nx.log")));
+        } catch (Exception e) {
+            logText.append("\n\n" + t("No se pudo enviar: ", "Could not send: ") + e);
         }
     }
 
@@ -698,7 +747,7 @@ public class Home extends Activity {
         recompRun.setVisibility(home && RecompKit.inApk(this) ? View.VISIBLE : View.GONE);  // AP_ANDROID_PHONE_RECOMP
         cancel.setVisibility(home ? View.GONE : View.VISIBLE);
         for (Button b : new Button[] {play, pickFolder, pickDump, log}) b.setVisibility(home ? View.VISIBLE : View.GONE);
-        recompCheck.setVisibility(home && RecompKit.inApk(this) ? View.VISIBLE : View.GONE);  // AP_ANDROID_RECOMP_KIT
+        send.setVisibility(home ? View.GONE : View.VISIBLE);  // AP_ANDROID_HOME_TIDY
         if (!home) {
             access.setVisibility(View.GONE);
             switchEdition.setVisibility(View.GONE);
@@ -729,11 +778,9 @@ public class Home extends Activity {
             refresh();
         } });
         switchEdition.setVisibility(View.GONE);
-        // AP_ANDROID_RECOMP_KIT (apply_android_recomp_kit.py): the check of recompiling on the phone itself.
-        recompCheck = button(t("Comprobar recompilaci\u00f3n en el tel\u00e9fono", "Check recompiling on the phone"), new View.OnClickListener() { public void onClick(View v) {
-            startActivity(new Intent(Home.this, RecompProbe.class));
-        } });
-        for (Button b : new Button[] {play, access, pickFolder, switchEdition, pickDump, log, recompCheck, cancel}) page.addView(b);
+        // AP_ANDROID_HOME_TIDY (apply_android_home_tidy.py): with the log, a button to send it.
+        send = button(t("Enviar", "Send"), new View.OnClickListener() { public void onClick(View v) { sendLog(); } });
+        for (Button b : new Button[] {play, access, pickFolder, switchEdition, pickDump, log, send, cancel}) page.addView(b);
 
         // AP_ANDROID_PHONE_RECOMP (apply_android_phone_recomp.py): recompiling the game on the phone, from the dump.
         recompRun = button(t("Recompilar en el tel\u00e9fono", "Recompile on the phone"), new View.OnClickListener() { public void onClick(View v) {
@@ -754,7 +801,7 @@ public class Home extends Activity {
         logView.addView(logText);
         page.addView(logView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        setContentView(page);
+        AutoRotate.attach(this, page);   // AP_ANDROID_ROTATE: sideways, the buttons on the left and the state on the right
         setMode(Mode.HOME);
     }
 

@@ -10,7 +10,7 @@
 //   tools    Python's home (stdlib, capstone, pycryptodome, lz4) and clang's resource headers   (the kit, build_kit.sh)
 //   pack     the Android pack: runtime, libraries, sysroot (without debug information)          (_prepare/android-pack)
 //   scripts  the recompilation's scripts and the runtime headers, from the repo the APK was built from
-//   probe    the files of the recompilation check (RecompProbe.java)
+// (AP_ANDROID_HOME_TIDY: no "probe" part any more; the recompilation check was removed.)
 // The unpacked files can be deleted at any time (delete()): they come back from the APK when needed.
 package io.github.tsukire.launcher;
 
@@ -41,7 +41,7 @@ import java.util.zip.ZipFile;
 
 final class RecompKit {
     static final String[] TOOLS = {"run", "llvm", "python", "harness"};
-    static final String[] PARTS = {"tools", "pack", "scripts", "probe"};
+    static final String[] PARTS = {"tools", "pack", "scripts"};  // AP_ANDROID_HOME_TIDY: no "probe"
 
     final Context ctx;
     final File libDir, root;

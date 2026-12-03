@@ -1,7 +1,8 @@
 // The screen of the recompilation on the phone (RecompService.java does the work): what it needs, a button to start
 // or stop it, the step and its progress, and the last lines of phone_recomp.py. Opened from the home screen (only with
 // the recompilation kit in the APK) and from the service's notification. The port folder is the one chosen on the
-// home screen; the dump is found there by phone_recomp.py (or the one chosen with "Choose dump").
+// home screen; the dump is found there by phone_recomp.py (or the one chosen with "Choose dump"). It turns with the
+// phone: a turn starts the screen again, which only shows the state of RecompService.
 package io.github.tsukire.launcher;
 
 import android.app.Activity;
@@ -50,8 +51,9 @@ public class RecompRun extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         es = Locale.getDefault().getLanguage().equals("es");
+        setRequestedOrientation(13);   // SCREEN_ORIENTATION_FULL_USER: turns with the phone (its rotation lock)
         buildViews();
-        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
+        if (saved == null && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
             requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 1);   // the progress outside the app
     }
 
@@ -71,15 +73,15 @@ public class RecompRun extends Activity {
     String missing() {
         if (!RecompKit.inApk(this)) return t("Este APK no trae el kit de recompilaci\u00f3n.", "This APK has no recompilation kit.");
         if (!Environment.isExternalStorageManager())
-            return t("Falta el permiso de acceso a todos los archivos (en el inicio: \"Dar permiso\").",
-                     "All files access is missing (on the home screen: \"Grant access\").");
+            return t("Falta el permiso de acceso a todos los archivos: en el inicio, \"Dar permiso\".",
+                     "All files access is missing: on the home screen, \"Grant access\".");
         String f = prefs().getString("folder", null);
         if (f == null || !new File(f).isDirectory())
-            return t("Elige primero la carpeta del port en el inicio (con el dump .xci/.nsp y prod.keys adentro).",
-                     "First choose the port folder on the home screen (with the .xci/.nsp dump and prod.keys inside).");
+            return t("Elige primero en el inicio la carpeta del port, con el dump .xci/.nsp y prod.keys adentro.",
+                     "First choose the port folder on the home screen, with the .xci/.nsp dump and prod.keys inside.");
         if (!new File(f, "prod.keys").isFile() && !new File(f, "data/prod.keys").isFile())
-            return t("Falta prod.keys (de tu consola) en la carpeta del port o en data/.",
-                     "prod.keys (from your console) is missing in the port folder or in data/.");
+            return t("Falta prod.keys de tu consola en la carpeta del port o en data/.",
+                     "prod.keys from your console is missing in the port folder or in data/.");
         return null;
     }
 
@@ -92,14 +94,14 @@ public class RecompRun extends Activity {
         }
         new AlertDialog.Builder(this)
             .setTitle(t("Recompilar en el tel\u00e9fono", "Recompile on the phone"))
-            .setMessage(t("Se recompila el juego desde tu dump, sin PC. Tarda de unos 20 minutos a m\u00e1s de una hora "
-                        + "seg\u00fan el tel\u00e9fono y lo calienta: mejor con el cargador puesto.\n\n"
-                        + "Necesita unos 3 GB libres en el tel\u00e9fono mientras trabaja (se borran al terminar) y unos "
+            .setMessage(t("Se recompila el juego desde tu dump, sin PC. Tarda entre 10 y 20 minutos, dependiendo de tu "
+                        + "tel\u00e9fono, y lo calienta: mejor con el cargador puesto.\n\n"
+                        + "Necesita unos 3 GB libres en el tel\u00e9fono mientras trabaja, que se borran al terminar, y unos "
                         + "200 MB en la carpeta del port.\n\n"
                         + "Puedes salir de la app: sigue en segundo plano. Si se detiene, la pr\u00f3xima vez contin\u00faa.",
-                          "The game is recompiled from your dump, without a PC. It takes from about 20 minutes to over an "
-                        + "hour depending on the phone and warms it up: better with the charger on.\n\n"
-                        + "It needs about 3 GB free on the phone while it works (deleted at the end) and about 200 MB in "
+                          "The game is recompiled from your dump, without a PC. It takes 10 to 20 minutes, depending on your "
+                        + "phone, and warms it up: better with the charger on.\n\n"
+                        + "It needs about 3 GB free on the phone while it works, deleted at the end, and about 200 MB in "
                         + "the port folder.\n\n"
                         + "You can leave the app: it goes on in the background. If it stops, the next run goes on."))
             .setNegativeButton(t("Volver", "Back"), null)
@@ -158,7 +160,7 @@ public class RecompRun extends Activity {
             if (!running && s.result.equals("fail")) color = Color.rgb(255, 170, 120);
             if (!s.log.isEmpty()) sb.append("\n").append(t("Registro: ", "Log: ")).append(s.log);
             synchronized (s) {
-                if (!s.warnings.isEmpty()) sb.append("\n").append(s.warnings.size()).append(t(" avisos (en el registro)", " warnings (in the log)"));
+                if (!s.warnings.isEmpty()) sb.append("\n").append(s.warnings.size()).append(t(" avisos, ver el registro", " warnings, see the log"));
             }
             bar.setVisibility(running ? View.VISIBLE : View.GONE);
             bar.setIndeterminate(s.total <= 0);
@@ -215,7 +217,7 @@ public class RecompRun extends Activity {
         lines.setTextIsSelectable(true);
         linesView.addView(lines);
         page.addView(linesView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        setContentView(page);
+        AutoRotate.attach(this, page);   // sideways: the buttons on the left, the progress on the right
     }
 
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }

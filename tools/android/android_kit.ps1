@@ -10,7 +10,7 @@
 #   assets/kit/pack/                    the Android pack (<root>\_prepare\android-pack) without debug information
 #                                       (libavcodec.a 146 -> 20 MB, libruntime.a 71 -> 7 MB): runtime, libraries, sysroot
 #   assets/kit/scripts/                 the recompilation's scripts and the runtime headers of THIS copy of the repo
-#   assets/kit/probe/                   android/recomp/probe (the check RecompProbe.java runs)
+# (AP_ANDROID_HOME_TIDY: no assets/kit/probe any more; the recompilation check was removed.)
 # The staged files are kept in <root>\_android\kit_stage: a part is staged again only when what it comes from changed.
 
 # The pack's files the phone needs: crt objects and the system libraries the game links with (API 30), libc++, and
@@ -166,14 +166,12 @@ function KitPrepare([string]$root, [string]$kitDir, [string]$llvm, [string]$apkV
         CopyInto $src (Under $p $s)
     }
     Get-ChildItem -LiteralPath $p -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
-    $p = Join-Path $kitStage 'probe'
+    $p = Join-Path $kitStage 'probe'   # AP_ANDROID_HOME_TIDY: the check is gone; an old staged copy is removed
     if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
-    CopyInto (Under $root 'android\recomp\probe') $p
-    Get-ChildItem -LiteralPath $p -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
 
     # ---- the manifest (ids, sizes) the app reads to unpack
     $parts = @()
-    foreach ($name in @('tools', 'pack', 'scripts', 'probe')) {
+    foreach ($name in @('tools', 'pack', 'scripts')) {   # AP_ANDROID_HOME_TIDY: no 'probe'
         $d = Join-Path $kitStage $name
         $st = TreeStats $d
         $parts += [ordered]@{ name = $name; id = (TreeId $d); files = $st.Files; bytes = $st.Bytes }

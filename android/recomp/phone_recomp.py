@@ -721,7 +721,7 @@ def main():
         info(f"edition {c.edition}: {os.path.basename(c.dump_path)} -> {c.data}; {c.jobs} at a time")
         state.mark("dump")
 
-        plan = [(2, "prepare", "reading the dump (RomFS table, exefs, shaders)", do_prepare),
+        plan = [(2, "prepare", "reading the dump: RomFS table, exefs and shaders", do_prepare),
                 (3, "verify", "checking main", do_verify),
                 (4, "analysis", "analysing main and sdk", do_analysis),
                 (5, "recompile", "recompiling main and sdk", do_recompile),
