@@ -30,6 +30,9 @@ import java.io.File;
 import java.util.Locale;
 
 public class RecompRun extends Activity {
+    // Opened for one edition and dump (Home: "Elegir dump" with a dump of the other edition): asked right away.
+    static final String EXTRA_EDITION = "edition", EXTRA_DUMP = "dump";
+    String fixedDump;
     boolean es;
     TextView title, status, lines;
     ProgressBar bar;
@@ -53,6 +56,10 @@ public class RecompRun extends Activity {
         es = Locale.getDefault().getLanguage().equals("es");
         setRequestedOrientation(13);   // SCREEN_ORIENTATION_FULL_USER: turns with the phone (its rotation lock)
         buildViews();
+        final String ed = getIntent().getStringExtra(EXTRA_EDITION);
+        fixedDump = getIntent().getStringExtra(EXTRA_DUMP);
+        if (saved == null && ed != null && !RecompService.running())
+            handler.post(new Runnable() { public void run() { ask(ed); } });
         if (saved == null && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
             requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 1);   // the progress outside the app
     }
@@ -118,7 +125,9 @@ public class RecompRun extends Activity {
     void begin(String edition) {
         shownChoice = false;
         String f = prefs().getString("folder", null);
-        String dump = prefs().getString("dump", null);
+        // --dump only adds a candidate: phone_recomp.py also looks at the dumps of the folder and takes the one of the
+        // edition asked for (or asks which, with both)
+        String dump = fixedDump != null ? fixedDump : prefs().getString("dump", null);
         if (dump != null && !new File(dump).isFile()) dump = null;
         RecompService.start(this, f, edition, dump);
         show();

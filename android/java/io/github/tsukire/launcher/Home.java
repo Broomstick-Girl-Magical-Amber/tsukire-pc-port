@@ -90,7 +90,10 @@ public class Home extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (status != null && mode == Mode.HOME) refresh();  // back from the permission page or the file picker
+        if (status != null && mode == Mode.HOME) {
+            edition = prefs().getString("edition", edition);  // AP_ANDROID_EDITION_PICK: RecompService saves the edition it made
+            refresh();  // back from the permission page or the file picker
+        }
     }
 
     @Override
@@ -621,6 +624,42 @@ public class Home extends Activity {
         }
     }
 
+    // AP_ANDROID_EDITION_PICK (apply_android_edition_pick.py): "Elegir dump" with a dump that is not of the edition
+    // shown. True when it was handled: the other edition is in the folder and this is its dump (switch to it), or the
+    // recompilation kit can make it (offer that). False: the usual answer (not a dump of the game).
+    boolean otherEditionDump(String f, final String path) {
+        final String other = edition.equals("global") ? "japan" : "global";
+        File otherData = new File(f, other.equals("global") ? "data/tsuki_global" : "data/tsuki");
+        Source os = readSource(new File(otherData, "romfs_source.bin"));
+        if (os != null) {
+            if (!isTheDump(new File(path), os)) return false;
+            edition = other;
+            prefs().edit().putString("edition", edition).putString("dump", path).apply();
+            refresh();
+            return true;
+        }
+        if (!RecompKit.inApk(this)) return false;
+        final String name = other.equals("global") ? t("global", "global") : t("japonesa", "Japanese");
+        new AlertDialog.Builder(this)
+            .setTitle(t("\u00bfDump de la edici\u00f3n " + name + "?", "A dump of the " + name + " edition?"))
+            .setMessage(t("Ese dump no es de la edici\u00f3n que est\u00e1s usando. Si es de la edici\u00f3n " + name
+                        + ", se puede recompilar en el tel\u00e9fono: despu\u00e9s podr\u00e1s cambiar entre las dos "
+                        + "ediciones desde el inicio.\n\n" + path,
+                          "That dump is not of the edition in use. If it is of the " + name + " edition, it can be "
+                        + "recompiled on the phone: then you can switch between both editions from the home screen.\n\n" + path))
+            .setNegativeButton(t("Volver", "Back"), null)
+            .setPositiveButton(t("Recompilar esa edici\u00f3n", "Recompile that edition"), new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int which) {
+                    Intent i = new Intent(Home.this, RecompRun.class);
+                    i.putExtra(RecompRun.EXTRA_EDITION, other);
+                    i.putExtra(RecompRun.EXTRA_DUMP, path);
+                    startActivity(i);
+                }
+            })
+            .show();
+        return true;
+    }
+
     void askAccess() {
         try {
             startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
@@ -727,6 +766,7 @@ public class Home extends Activity {
         // a dump: it must be the one of romfs_source.bin
         String f = folder();
         Source src = f == null ? null : readSource(new File(dataRoot(f), "romfs_source.bin"));
+        if (f != null && isDumpName(path) && !isTheDump(new File(path), src) && otherEditionDump(f, path)) return;  // AP_ANDROID_EDITION_PICK
         if (!isDumpName(path) || !isTheDump(new File(path), src)) {
             refresh();
             say(t("Ese archivo no es un dump (.xci o .nsp) del juego con el que se recompil\u00f3", "That file is not a dump (.xci or .nsp) of the game it was recompiled from")  // AP_ANY_CONTAINER
