@@ -13,7 +13,8 @@ Nothing is extracted to disk: the caller gets the texture in memory.
 import struct
 import zlib
 
-import numpy as np
+# AP_ANDROID_PHONE_HUD: numpy is imported by deswizzle only, so the rest of this module works without it (on the phone,
+# tools/hud/phone_hud.py replaces deswizzle and fnv1a64 with libtsuki_hud.so)
 
 
 def read_names(nam_path):
@@ -70,6 +71,7 @@ def bntx_textures(d):
 
 def deswizzle(data, width, height, bh_log2, block=4, bpb=16):
     """Block-linear (GOB 64x8) -> linear rows of blocks, level 0 of a 2D texture."""
+    import numpy as np  # AP_ANDROID_PHONE_HUD
     bw, bh = (width + block - 1) // block, (height + block - 1) // block
     gobs = 1 << bh_log2
     gobs_x = (bw * bpb + 63) // 64

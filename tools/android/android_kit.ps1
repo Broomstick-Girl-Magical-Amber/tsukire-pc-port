@@ -24,6 +24,33 @@ $KitScripts = @('framework\recomp', 'framework\tools\nso2bin.py', 'framework\too
                 'media\left_border.png', 'media\right_border.png',
                 'tools\internal\recipe.json',
                 'android\recomp\phone_recomp.py')   # AP_ANDROID_PHONE_RECOMP: the phone's recompilation (stage 2)
+# AP_ANDROID_PHONE_HUD (apply_android_phone_hud.py): the HUD icons on the phone (tools\hud\phone_hud.py)
+$KitScripts += @('tools\hud\phone_hud.py', 'tools\hud\build_hud_assets.py', 'tools\hud\ui_archive.py')
+
+# The parts of the HUD icons that do not depend on the game (tools\hud\hud_prebuilt.py, with the venv of this PC: numpy,
+# Pillow), made again only when their inputs change (cached in <root>\_android\hud_prebuilt). '' when they could not be
+# made (the APK is still built: the phone then makes only what needs no prebuilt file).
+function KitHudPrebuilt([string]$root) {
+    $py = @((Under $root 'framework\private\venv\Scripts\python.exe'), (Under $root 'framework/private/venv/bin/python')) |
+          Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $py) { Warn 'no venv python (framework\private\venv): the HUD icons that do not depend on the game are not in the kit'; return '' }
+    $cache = Under $root '_android\hud_prebuilt'
+    $inputs = @((Under $root 'utils\hud_sliced'), (Under $root 'utils\KeyboardButtons'), (Under $root 'resources\fonts'))
+    $ids = @($inputs | ForEach-Object { if (Test-Path -LiteralPath $_) { TreeId $_ } else { 'none' } }) -join ' '
+    $ids += ' ' + ((Get-ChildItem -LiteralPath (Under $root 'tools\hud') -Filter '*.py' -File | Sort-Object Name |   # the scripts, not their caches
+                    ForEach-Object { $_.Name + ':' + (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash }) -join ',')
+    $stampFile = Join-Path $cache '.inputs'
+    if ((Test-Path -LiteralPath $stampFile) -and ([IO.File]::ReadAllText($stampFile).Trim() -eq $ids)) { return $cache }
+    Info 'HUD icons that do not depend on the game (tools\hud\hud_prebuilt.py; about a minute)'
+    if (Test-Path -LiteralPath $cache) { Remove-Item -LiteralPath $cache -Recurse -Force }
+    $prevBytecode = $env:PYTHONDONTWRITEBYTECODE
+    $env:PYTHONDONTWRITEBYTECODE = '1'   # no __pycache__ left in tools\hud
+    try { & $py (Under $root 'tools\hud\hud_prebuilt.py') --root $root --out $cache | Out-Host }   # shown, not returned
+    finally { if ($null -eq $prevBytecode) { Remove-Item Env:PYTHONDONTWRITEBYTECODE -ErrorAction SilentlyContinue } else { $env:PYTHONDONTWRITEBYTECODE = $prevBytecode } }
+    if ($LASTEXITCODE -ne 0) { Warn "hud_prebuilt.py failed (code $LASTEXITCODE): the HUD icons that do not depend on the game are not in the kit"; return '' }
+    [IO.File]::WriteAllText($stampFile, $ids)
+    return $cache
+}
 
 # SHA-256 (16 hex digits) of every file under $dir: relative path (with /) + content, in ordinal order of the paths.
 function TreeId([string]$dir) {
@@ -105,6 +132,13 @@ function KitPrepare([string]$root, [string]$kitDir, [string]$llvm, [string]$apkV
         '-Wl,-z,max-page-size=16384', '-o', $run, (Under $root 'android\recomp\tsuki_run.c')) 'clang (libtsuki_run.so)'
     RunNative (Under $llvm "llvm-strip$Exe") @('--strip-all', $run) 'llvm-strip (tsuki_run)'
     $libs = @(@{ File = $run; Name = 'libtsuki_run.so' }) + $libs
+    # AP_ANDROID_PHONE_HUD: libtsuki_hud.so (android\recomp\hud_ops.c), loaded by tools\hud\phone_hud.py with ctypes.
+    # No fused multiply-add: the same float roundings as the numpy code of tools\hud.
+    $hud = Join-Path $stage 'libtsuki_hud.so'
+    RunNative (Under $llvm "clang$Exe") @('--target=aarch64-linux-android30', '-O2', '-Wall', '-Wextra', '-ffp-contract=off', '-fPIC',
+        '-shared', '-Wl,-z,max-page-size=16384', '-Wl,--build-id=sha1', '-o', $hud, (Under $root 'android\recomp\hud_ops.c'), '-lm') 'clang (libtsuki_hud.so)'
+    RunNative (Under $llvm "llvm-strip$Exe") @('--strip-unneeded', $hud) 'llvm-strip (libtsuki_hud.so)'
+    $libs += @{ File = $hud; Name = 'libtsuki_hud.so' }
 
     # ---- tools: the kit's assets as they are
     $p = Join-Path $kitStage 'tools'
@@ -164,6 +198,13 @@ function KitPrepare([string]$root, [string]$kitDir, [string]$llvm, [string]$apkV
         $src = Under $root $s
         if (-not (Test-Path -LiteralPath $src)) { Fail "missing $src (the recompilation on the phone needs it)" }
         CopyInto $src (Under $p $s)
+    }
+    $hudPre = KitHudPrebuilt $root   # AP_ANDROID_PHONE_HUD: scripts\hud_prebuilt
+    if ($hudPre) {
+        New-Item -ItemType Directory -Path (Under $p 'hud_prebuilt') -Force | Out-Null
+        foreach ($f in @(Get-ChildItem -LiteralPath $hudPre -File | Where-Object { $_.Name -ne '.inputs' })) {
+            Copy-Item -LiteralPath $f.FullName -Destination (Under $p "hud_prebuilt\$($f.Name)")
+        }
     }
     Get-ChildItem -LiteralPath $p -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force
     $p = Join-Path $kitStage 'probe'   # AP_ANDROID_HOME_TIDY: the check is gone; an old staged copy is removed

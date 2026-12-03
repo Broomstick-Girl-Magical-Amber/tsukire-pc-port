@@ -39,7 +39,7 @@ public class RecompService extends Service {
 
     static final class State {
         boolean running;
-        int step, steps = 8;          // 0: unpacking the kit
+        int step, steps = 10;         // 0: unpacking the kit (phone_recomp.py says how many)
         String stepText = "";
         long done, total;
         String unit = "";
@@ -184,6 +184,8 @@ public class RecompService extends Service {
             add(cmd, "--resource-dir", kit.clangResourceDir().getPath());
             add(cmd, "--python", py);
             add(cmd, "--jobs", Integer.toString(jobs()));
+            File hudLib = kit.exe("hud");   // libtsuki_hud.so: the HUD icons made on the phone (android/recomp/hud_ops.c)
+            if (hudLib.isFile()) add(cmd, "--hud-lib", hudLib.getPath());
             if (edition != null) add(cmd, "--edition", edition);
             if (dump != null) add(cmd, "--dump", dump);
             cmd.add("--harness");   // the last option: it takes the rest
@@ -345,9 +347,11 @@ public class RecompService extends Service {
             case "dump": return "Buscando el dump y su edici\u00f3n";
             case "prepare": return "Leyendo el dump: tabla del RomFS, exefs y shaders";
             case "verify": return "Comprobando main";
+            case "updates": return "Actualizaciones y mods";
             case "analysis": return "Analizando main y sdk";
             case "recompile": return "Recompilando main y sdk";
             case "fonts": return "Fuente y barras laterales";
+            case "hud": return "Iconos del HUD por dispositivo";
             case "shaders": return "Traduciendo los shaders";
             case "build": return "Compilando y enlazando el juego";
             default: return english;

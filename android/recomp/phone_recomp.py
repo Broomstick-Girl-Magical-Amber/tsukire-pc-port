@@ -7,11 +7,17 @@ with the APK: everything is made here from the dump and prod.keys the player put
   1 dump       find the dump (.xci/.nsp in the port folder, or --dump) and its edition (program ID; romfs_source.py info)
   2 prepare    romfs_source.py prepare: romfs_source.bin, the exefs and the build files (shader/, *allui) (no extraction)
   3 verify     program ID of main.npdm and build ID of main, against the recipe
-  4 analysis   nso2bin.py -> data/<ed>/analysis/main.bin, sdk.bin (+ main_source.txt)
-  5 recompile  python -m recomp for main and sdk at the same time (bases and NX_RECOMP_* of the recipe) -> <work>/gen
-  6 fonts      the shared font and the side-bar images of the repo (never replaces the player's own images)
-  7 shaders    tsuki_shaders_offline.py + spirv_harness for the shaders without a .spv -> data/<ed>/spirv
-  8 build      clang compiles <work>/gen (in parallel) and links it with the Android pack -> data/<ed>/android/lib<game>.so
+  4 updates    <port>/updates/*.nsp of this edition (updates, translations...): mods_nsp.py mod against the dump, as
+               recomp_tsukihime.ps1 does: the romfs files that differ go to <port>/mods/<ed>/<name>/romfs (a layer the
+               game reads), the exefs and mod.json to data/<ed>/updates/<name>; an update with its own main is
+               recompiled from that main. Layers copied by hand to mods/<ed> are used as they are.
+  5 analysis   nso2bin.py -> data/<ed>/analysis/main.bin, sdk.bin (+ main_source.txt)
+  6 recompile  python -m recomp for main and sdk at the same time (bases and NX_RECOMP_* of the recipe) -> <work>/gen
+  7 fonts      the shared font and the side-bar images of the repo (never replaces the player's own images)
+  8 hud        tools/hud/phone_hud.py: the HUD icons by device -> data/<ed>/hud (never fatal: without them the game
+               keeps the Switch icons)
+  9 shaders    tsuki_shaders_offline.py (base RomFS + the active layers) + spirv_harness -> data/<ed>/spirv
+ 10 build      clang compiles <work>/gen (in parallel) and links it with the Android pack -> data/<ed>/android/lib<game>.so
 Intermediate files go to --work (gen, objects, ...) and are deleted at the end (--keep-work keeps them). A run that
 stops (cancel, a crash, the phone killed it) is resumed by the next one with the same dump and recipe: finished steps
 and compiled objects are kept until the end.
@@ -28,7 +34,10 @@ Cancel: create <work>/cancel (the launcher does) or send SIGTERM: the running to
 On the phone (RecompService.java gives the paths):
   python phone_recomp.py --root <port folder> --scripts <kit>/scripts --pack <kit>/pack --work <app files>/recomp
       --llvm <libtsuki_llvm.so> --ld-path <kit>/bin/ld.lld --resource-dir <kit>/tools/clang/lib/clang/<n>
-      --harness <libtsuki_harness.so> [--edition japan|global] [--dump <path>] [--jobs N]
+      [--hud-lib <libtsuki_hud.so>] --harness <libtsuki_harness.so> [--edition japan|global] [--dump <path>] [--jobs N]
+Updates and mods, as on the PC: an .nsp whose name starts with _ is skipped; once processed the .nsp can be deleted
+(the update stays while its folder mods/<ed>/<name> exists: rename it to _<name> to disable it, delete it to remove it,
+then recompile). Two active updates with different mains cannot be combined; any other exefs module changed is refused.
 On a PC, to try it (the clang of the PC install, the harness of the port; nothing is installed on a phone):
   python android/recomp/phone_recomp.py --root <a test folder with the dump and data/prod.keys> --scripts .
       --pack _prepare/android-pack --work <scratch> --clang <llvm>/bin/clang++ --harness dotnet <...>/spirv_harness.dll
@@ -48,8 +57,9 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-VERSION = 1
-STEPS = ["dump", "prepare", "verify", "analysis", "recompile", "fonts", "shaders", "build"]
+VERSION = 2
+STEPS = ["dump", "prepare", "verify", "updates", "analysis", "recompile", "fonts", "hud", "shaders", "build"]
+UPDATE_SPACE = 1 << 30   # free space wanted on top of the size of an .nsp being processed
 WORK_FREE = 3 << 30   # free space wanted for <work>: gen (~0.4 GB), objects, the build files and some margin
 DATA_FREE = 200 << 20  # in the port folder: analysis, spirv, the library
 
@@ -240,7 +250,7 @@ def dumps(c):
             continue
         pid = identify(c, p)
         if pid is None:
-            info(f"{os.path.basename(p)}: no base program (an update or a DLC?), ignored")
+            info(f"{os.path.basename(p)}: no base program (an update or a DLC?), ignored: updates go in the updates folder")
             continue
         if pid not in by_pid:
             warn(f"{os.path.basename(p)}: program ID {pid}, not an edition of the recipe, ignored")
@@ -334,13 +344,14 @@ def do_analysis(c):
     os.makedirs(an, exist_ok=True)
     for m in ("main", "sdk"):
         tmp = os.path.join(c.work, f"{m}.bin")
-        code, tail = run([c.python, c.nso2bin, os.path.join(exefs, m), tmp], cwd=c.work, work=c.work, quiet=True)
+        nso = c.main_nso if m == "main" else os.path.join(exefs, m)   # main: the base one or the one of the updates
+        code, tail = run([c.python, c.nso2bin, nso, tmp], cwd=c.work, work=c.work, quiet=True)
         if code != 0:
             fail(f"nso2bin {m} failed: " + " | ".join(tail[-3:]))
         replace_file(tmp, os.path.join(an, f"{m}.bin"))
         info(f"analysis/{m}.bin ({os.path.getsize(tmp) / (1 << 20):.1f} MB)")
     with open(os.path.join(an, "main_source.txt"), "w", newline="") as f:   # read by the game (mods that need a main)
-        f.write(sha256_file(os.path.join(exefs, "main")).upper() + "\r\n")
+        f.write(sha256_file(c.main_nso).upper() + "\r\n")
 
 
 EMITTED = re.compile(r"emitted (\d+)/(\d+) functions")
@@ -359,6 +370,8 @@ def do_recompile(c):
     shown = ", ".join(f"{k}={v}" if k != "NX_RECOMP_HOOKS" else f"{k}={len([h for h in v.split(';') if h])} hooks"
                       for k, v in c.ed["recomp_env"].items())
     info(f"recompiler: {shown}")
+    if c.main_from:
+        info(f"main of the updates: {c.main_from}")
     progress = {"main": (0, 1), "sdk": (0, 1)}
     results = {}
 
@@ -372,7 +385,8 @@ def do_recompile(c):
                 emit("PROGRESS", f"{done} {total} functions")
             if l.strip():
                 info(f"[{m}] {l.strip()}")
-        results[m] = run([c.python, "-m", "recomp", os.path.join(exefs, m), os.path.join(gen, m), "--name", m,
+        nso = c.main_nso if m == "main" else os.path.join(exefs, m)
+        results[m] = run([c.python, "-m", "recomp", nso, os.path.join(gen, m), "--name", m,
                           "--base", c.recipe["bases"][m]], cwd=c.framework, env=env, work=c.work, on_line=line)
 
     threads = [threading.Thread(target=one, args=(m,)) for m in ("main", "sdk")]
@@ -424,10 +438,223 @@ def do_fonts(c):
             info(f"{side}.png copied")
 
 
+# ------------------------------------------------------------------------------------------- updates and mods
+def mods_dir(c):
+    return os.path.join(c.root, "mods", c.edition)
+
+
+def is_update_layer(d):
+    """A layer of mods/<ed> made from an update (from_update.txt); the others were copied by hand and are not touched."""
+    return os.path.isfile(os.path.join(d, "from_update.txt"))
+
+
+def update_nsps(c):
+    d = os.path.join(c.root, "updates")
+    if not os.path.isdir(d):
+        return []
+    return sorted(os.path.join(d, f) for f in os.listdir(d)
+                  if f.lower().endswith(".nsp") and os.path.isfile(os.path.join(d, f)))
+
+
+def layer_name(path):
+    return re.sub(r"[^A-Za-z0-9._()\[\] +-]", "_", os.path.splitext(os.path.basename(path))[0])
+
+
+def mod_stamp(c, f):
+    """Identity of a processed .nsp: name, size, date and the version of mods_nsp.py (a new one processes it again)."""
+    st = os.stat(f)
+    return f"{os.path.basename(f)}|{st.st_size}|{int(st.st_mtime)}|{sha256_file(c.mods_py)[:16]}"
+
+
+def read_text(p):
+    with open(p, encoding="utf-8", errors="replace") as fh:
+        return fh.read().strip()
+
+
+def write_crlf(p, text):
+    with open(p, "w", encoding="utf-8", newline="") as fh:
+        fh.write(text + "\r\n")
+
+
+def do_updates(c):
+    """recomp_tsukihime.ps1 StepUpdates, against the dump (the base romfs is read from it, no index needed)."""
+    base_exefs = os.path.join(c.work, "prepare", "exefs")
+    c.main_nso = os.path.join(base_exefs, "main")
+    c.main_from = ""
+    upd = os.path.join(c.data, "updates")
+    mods = mods_dir(c)
+    nsps = update_nsps(c)
+    for f in [f for f in nsps if os.path.basename(f).startswith("_")]:
+        info(f"updates/{os.path.basename(f)}: skipped (starts with _)")
+    nsps = [f for f in nsps if not os.path.basename(f).startswith("_")]
+    if nsps:
+        info(f"updates: {len(nsps)} .nsp in {os.path.join(c.root, 'updates')}")
+    for i, f in enumerate(nsps):
+        check_cancel(c.work)
+        base = os.path.basename(f)
+        name = layer_name(f)
+        dst, layer = os.path.join(upd, name), os.path.join(mods, name)
+        src = os.path.join(dst, "source.txt")
+        stamp = mod_stamp(c, f)
+        if is_update_layer(os.path.join(mods, "_" + name)):
+            info(f"{base}: disabled (mods/{os.path.basename(mods)}/_{name}): not processed")
+            continue
+        if (os.path.isfile(os.path.join(dst, "mod.json")) and os.path.isfile(src) and read_text(src) == stamp
+                and is_update_layer(layer)):
+            info(f"{base}: already processed (the .nsp can be deleted)")
+            continue
+        if os.path.exists(dst) and not os.path.isfile(src):
+            fail(f"{dst} exists and was not made by the recompilation: move it away")
+        if os.path.exists(layer) and not is_update_layer(layer):
+            fail(f"{layer} exists and is not the romfs of an update (a mod copied by hand with the same name): rename one of them")
+        os.makedirs(upd, exist_ok=True)
+        tmp = os.path.join(upd, "_new_" + name)
+        if os.path.exists(tmp):
+            shutil.rmtree(tmp)
+        need = os.path.getsize(f) + UPDATE_SPACE
+        if free_bytes(upd) < need:
+            fail(f"{base}: about {need >> 20} MB free are needed in the port folder and there are {free_bytes(upd) >> 20}")
+        info(f"{base}: extracting what differs from the base (reads the whole patch)")
+        emit("PROGRESS", f"{i} {len(nsps)} updates")
+        t0 = time.time()
+        code, tail = run([c.python, c.mods_py, "mod", "--keys", c.keys, "--nsp", f, "--program-id", c.ed["program_id"],
+                          "--base-dump", c.dump_path, "--base-exefs", base_exefs, "--out", tmp],
+                         cwd=c.tools_internal, work=c.work)
+        if code != 0 and os.path.exists(tmp):
+            shutil.rmtree(tmp)
+        if code == 3:
+            info(f"{base}: it is not for the {c.edition} edition (skipped)")
+            continue
+        if code != 0:
+            fail(f"mods_nsp.py failed with {base} (code {code}): " + " | ".join(tail[-3:]))
+        with open(os.path.join(tmp, "mod.json"), encoding="utf-8") as fh:
+            j = json.load(fh)
+        # the layer mods/<ed>/<name>: always, even without romfs changes (it is the switch of the update)
+        if os.path.exists(layer):
+            shutil.rmtree(layer)
+        os.makedirs(layer)
+        rom = os.path.join(tmp, "romfs")
+        if os.path.isdir(rom):
+            os.replace(rom, os.path.join(layer, "romfs"))
+        else:
+            os.makedirs(os.path.join(layer, "romfs"))
+        write_crlf(os.path.join(layer, "from_update.txt"),
+                   f"romfs of the update {base} ({c.edition} edition), made by the recompilation on the phone. To disable "
+                   f"the update rename this folder to _{name}; to remove it delete the folder. Then recompile.")
+        if "main" in (j.get("exefs_different") or []):
+            write_crlf(os.path.join(layer, "requires_main.txt"), sha256_file(os.path.join(tmp, "exefs", "main")).upper())
+        write_crlf(os.path.join(tmp, "source.txt"), stamp)
+        if os.path.exists(dst):
+            shutil.rmtree(dst)
+        os.replace(tmp, dst)
+        info(f"{base}: processed in {time.time() - t0:.0f} s (the .nsp can be deleted now)")
+    if nsps:
+        emit("PROGRESS", f"{len(nsps)} {len(nsps)} updates")
+    # active updates: the processed ones whose layer is in mods/<ed>; _<name> = disabled (kept); no layer = removed
+    active = []
+    if os.path.isdir(upd):
+        for d in sorted(os.listdir(upd)):
+            full = os.path.join(upd, d)
+            if not os.path.isdir(full):
+                continue
+            if d.startswith("_new_"):   # a run that was cut
+                shutil.rmtree(full)
+                continue
+            if not (os.path.isfile(os.path.join(full, "source.txt")) and os.path.isfile(os.path.join(full, "mod.json"))):
+                continue
+            if is_update_layer(os.path.join(mods, d)):
+                active.append(d)
+            elif is_update_layer(os.path.join(mods, "_" + d)):
+                info(f"updates: {d} disabled (mods/{os.path.basename(mods)}/_{d})")
+            else:
+                shutil.rmtree(full)
+                info(f"updates: {d} removed (its folder mods/{os.path.basename(mods)}/{d} is gone)")
+    mains = []
+    for name in active:
+        with open(os.path.join(upd, name, "mod.json"), encoding="utf-8") as fh:
+            j = json.load(fh)
+        diff = list(j.get("exefs_different") or [])
+        other = [m for m in diff if m != "main"]
+        if other:
+            fail(f"{j.get('nsp', name)} changes {', '.join(other)} besides main: not supported (the recompiler's options "
+                 f"are measured for the base sdk)")
+        if "main" in diff:
+            mains.append((str(j.get("main_sha256")), str(j.get("nsp", name)), os.path.join(upd, name, "exefs", "main")))
+        info(f"update {j.get('nsp', name)} active: romfs changed {j.get('changed')}, new {j.get('new')}; "
+             f"main {'own (recompiled)' if 'main' in diff else 'the base one'}")
+    if len({m[0] for m in mains}) > 1:
+        fail("these active updates carry different main and cannot be combined (disable all but one: rename its folder "
+             f"in mods/{os.path.basename(mods)} to _<name>): " + "; ".join(f"{m[1]}: main {m[0][:16]}" for m in mains))
+    if mains:
+        c.main_nso = mains[0][2]
+        c.main_from = ", ".join(m[1] for m in mains)
+    layers = active_layers(c)
+    info(f"mods/{os.path.basename(mods)}: " + (", ".join(os.path.basename(x) for x in layers) if layers else "no layers"))
+
+
+def active_layers(c):
+    """The layers of mods/<ed> the game loads with this main (same rule as hle_fs.cpp): not starting with _ or ., and
+    without requires_main.txt or with the SHA-256 of this main."""
+    mods = mods_dir(c)
+    if not os.path.isdir(mods):
+        return []
+    want = sha256_file(c.main_nso).lower()
+    out = []
+    for d in sorted(os.listdir(mods)):
+        full = os.path.join(mods, d)
+        if d.startswith(("_", ".")) or not os.path.isdir(full):
+            continue
+        req = os.path.join(full, "requires_main.txt")
+        if os.path.isfile(req) and read_text(req).lower() != want:
+            continue
+        out.append(full)
+    return out
+
+
+def active_shader_dirs(c):
+    return [os.path.join(d, "romfs", "shader") for d in active_layers(c) if os.path.isdir(os.path.join(d, "romfs", "shader"))]
+
+
+def inputs_key(c):
+    """What of the port folder the run depends on besides the dump: the .nsp of updates/ and the layers copied by hand."""
+    nsps = []
+    for f in update_nsps(c):
+        st = os.stat(f)
+        nsps.append([os.path.basename(f), st.st_size, int(st.st_mtime)])
+    hand = []
+    mods = mods_dir(c)
+    if os.path.isdir(mods):
+        hand = sorted(d for d in os.listdir(mods) if os.path.isdir(os.path.join(mods, d)) and not is_update_layer(os.path.join(mods, d)))
+    return [nsps, hand]
+
+
+# --------------------------------------------------------------------------------------------------------- HUD
+def do_hud(c):
+    """tools/hud/phone_hud.py -> data/<ed>/hud. Never fatal: without it the game keeps the Switch icons."""
+    if not os.path.isfile(c.phone_hud):
+        warn("tools/hud/phone_hud.py is not in the kit: no HUD icons by device")
+        return
+    cmd = [c.python, c.phone_hud, "--edition", c.edition, "--romfs", os.path.join(c.work, "prepare", "romfs_build"),
+           "--mods", mods_dir(c), "--out", os.path.join(c.data, "hud")]
+    if c.hud_lib:
+        cmd += ["--lib", c.hud_lib, "--prebuilt", os.path.join(c.scripts, "hud_prebuilt")]
+    else:
+        cmd += ["--utils-root", c.scripts]
+    code, tail = run(cmd, cwd=c.work, work=c.work)
+    if code != 0:
+        warn(f"HUD icons not made (phone_hud.py code {code}): the game keeps the Switch icons")
+        return
+    last = [l for l in tail if l.startswith("HUD files=")]
+    if last and " manifest=0" in last[-1]:
+        warn("no HUD texture found in the RomFS: the game keeps the Switch icons in the help bar")
+
+
 def shader_count(c, out=None):
     cmd = [c.python, c.shaders_py, "--maxwell", c.maxwell, "--romfs-shader",
            os.path.join(c.work, "prepare", "romfs_build", "shader"), "--main-bin", os.path.join(c.data, "analysis", "main.bin"),
            "--spirv", os.path.join(c.data, "spirv")]
+    for d in active_shader_dirs(c):   # shaders that the layers of mods/<ed> add or change
+        cmd += ["--romfs-shader", d]
     if out:
         cmd += ["--out", out]
     code, tail = run(cmd, cwd=c.work, work=c.work, quiet=True)
@@ -627,6 +854,7 @@ def main():
     ap.add_argument("--resource-dir", help="clang's resource folder (with --llvm)")
     ap.add_argument("--harness", nargs="+", help="spirv_harness (and its arguments before ours, e.g. dotnet <dll>)")
     ap.add_argument("--spirv-val", help="spirv-val to validate the shaders with (default: no validation)")
+    ap.add_argument("--hud-lib", help="libtsuki_hud.so (the phone); without it the HUD uses numpy (a PC)")
     ap.add_argument("--python", default=sys.executable, help="python for the sub-steps (default: this one)")
     ap.add_argument("--edition", help="japan or global (default: the one dump found)")
     ap.add_argument("--dump", help="a dump outside the port folder")
@@ -648,6 +876,8 @@ def main():
     c.harness = [absp(x) for x in a.harness] if a.harness else None
     c.python = absp(a.python)
     c.spirv_val = absp(a.spirv_val)
+    c.hud_lib = absp(a.hud_lib)
+    c.main_nso, c.main_from = None, ""
     c.dump = absp(a.dump)
     c.force_build_id = a.force_build_id
     c.jobs = a.jobs if a.jobs > 0 else (os.cpu_count() or 2)
@@ -657,6 +887,8 @@ def main():
     c.romfs_source = os.path.join(c.tools_internal, "romfs_source.py")
     c.shaders_py = os.path.join(c.tools_internal, "tsuki_shaders_offline.py")
     c.nso2bin = os.path.join(c.framework, "tools", "nso2bin.py")
+    c.mods_py = os.path.join(c.tools_internal, "mods_nsp.py")
+    c.phone_hud = os.path.join(c.scripts, "tools", "hud", "phone_hud.py")
     t0 = time.time()
     try:
         os.makedirs(c.work, exist_ok=True)
@@ -668,7 +900,7 @@ def main():
             c.recipe = json.load(f)
         if c.recipe.get("format") != 1:
             fail("recipe.json with another format")
-        for p in (c.romfs_source, c.shaders_py, c.nso2bin, os.path.join(c.framework, "recomp", "__main__.py")):
+        for p in (c.romfs_source, c.shaders_py, c.nso2bin, c.mods_py, os.path.join(c.framework, "recomp", "__main__.py")):
             if not os.path.isfile(p):
                 fail(f"missing {p}")
         if not os.path.isdir(c.root):
@@ -707,7 +939,7 @@ def main():
         os.makedirs(c.data, exist_ok=True)
         st = os.stat(c.dump_path)
         key = json.dumps([VERSION, c.edition, os.path.abspath(c.dump_path), st.st_size, int(st.st_mtime),
-                          sha256_file(recipe_path), sha256_file(os.path.join(c.pack, "pack.json"))])
+                          sha256_file(recipe_path), sha256_file(os.path.join(c.pack, "pack.json")), inputs_key(c)])
         state = State(c.work, key)
         if not state.done:   # another dump, recipe or pack: what was there is not reused
             for d in ("prepare", "gen", "obj", "shaders"):
@@ -723,15 +955,17 @@ def main():
 
         plan = [(2, "prepare", "reading the dump: RomFS table, exefs and shaders", do_prepare),
                 (3, "verify", "checking main", do_verify),
-                (4, "analysis", "analysing main and sdk", do_analysis),
-                (5, "recompile", "recompiling main and sdk", do_recompile),
-                (6, "fonts", "font and side bars", do_fonts),
-                (7, "shaders", "translating the shaders", do_shaders),
-                (8, "build", "compiling and linking the game", do_build)]
+                (4, "updates", "updates and mods", do_updates),
+                (5, "analysis", "analysing main and sdk", do_analysis),
+                (6, "recompile", "recompiling main and sdk", do_recompile),
+                (7, "fonts", "font and side bars", do_fonts),
+                (8, "hud", "HUD icons by device", do_hud),
+                (9, "shaders", "translating the shaders", do_shaders),
+                (10, "build", "compiling and linking the game", do_build)]
         lib = os.path.join(c.data, "android", f"lib{c.ed['game']}.so")
         for n, name, text, fn in plan:
             step(c, n, name, text)
-            if state.finished(name) and name not in ("verify", "build"):
+            if state.finished(name) and name not in ("verify", "updates", "build"):   # these always run (quick when done)
                 info("already done (resumed)")
                 continue
             r = fn(c)

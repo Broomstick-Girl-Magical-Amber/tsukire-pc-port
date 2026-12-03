@@ -98,11 +98,15 @@ public class RecompRun extends Activity {
                         + "tel\u00e9fono, y lo calienta: mejor con el cargador puesto.\n\n"
                         + "Necesita unos 3 GB libres en el tel\u00e9fono mientras trabaja, que se borran al terminar, y unos "
                         + "200 MB en la carpeta del port.\n\n"
+                        + "Si tienes actualizaciones o traducciones en .nsp, ponlas antes en la carpeta updates del port: "
+                        + "se aplican al recompilar.\n\n"
                         + "Puedes salir de la app: sigue en segundo plano. Si se detiene, la pr\u00f3xima vez contin\u00faa.",
                           "The game is recompiled from your dump, without a PC. It takes 10 to 20 minutes, depending on your "
                         + "phone, and warms it up: better with the charger on.\n\n"
                         + "It needs about 3 GB free on the phone while it works, deleted at the end, and about 200 MB in "
                         + "the port folder.\n\n"
+                        + "If you have updates or translations as .nsp, put them in the updates folder of the port first: "
+                        + "they are applied when recompiling.\n\n"
                         + "You can leave the app: it goes on in the background. If it stops, the next run goes on."))
             .setNegativeButton(t("Volver", "Back"), null)
             .setPositiveButton(t("Recompilar", "Recompile"), new DialogInterface.OnClickListener() {
