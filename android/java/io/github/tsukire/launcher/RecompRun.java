@@ -36,7 +36,11 @@ public class RecompRun extends Activity {
     boolean es;
     TextView title, status, lines;
     ProgressBar bar;
-    Button go, stop, copy, back;
+    Button go, stop, back;
+    Button keys;  // AP_ANDROID_KEYS_PICK: picks prod.keys and copies it to <port folder>/data
+    static final int PICK_KEYS = 41;
+    String keysNote;   // what happened with the picked file, shown for a few seconds
+    long keysNoteUntil;
     ScrollView linesView;
     final Handler handler = new Handler(Looper.getMainLooper());
     boolean shownChoice;
@@ -87,8 +91,8 @@ public class RecompRun extends Activity {
             return t("Elige primero en el inicio la carpeta del port, con el dump .xci/.nsp y prod.keys adentro.",
                      "First choose the port folder on the home screen, with the .xci/.nsp dump and prod.keys inside.");
         if (!new File(f, "prod.keys").isFile() && !new File(f, "data/prod.keys").isFile())
-            return t("Falta prod.keys de tu consola en la carpeta del port o en data/.",
-                     "prod.keys from your console is missing in the port folder or in data/.");
+            return t("Falta prod.keys de tu consola en la carpeta del port o en data/: usa \"Elegir prod.keys\".",  // AP_ANDROID_KEYS_PICK
+                     "prod.keys from your console is missing in the port folder or in data/: use \"Choose prod.keys\".");
         return null;
     }
 
@@ -153,7 +157,7 @@ public class RecompRun extends Activity {
         boolean running = s.running;
         go.setVisibility(running ? View.GONE : View.VISIBLE);
         stop.setVisibility(running ? View.VISIBLE : View.GONE);
-        copy.setEnabled(s.hasLines());
+        keys.setVisibility(running ? View.GONE : View.VISIBLE);  // AP_ANDROID_KEYS_PICK
         StringBuilder sb = new StringBuilder();
         long end = running ? System.currentTimeMillis() : s.endedMs;
         long secs = s.startedMs > 0 ? (end - s.startedMs) / 1000 : 0;
@@ -182,6 +186,7 @@ public class RecompRun extends Activity {
                 bar.setProgress((int) (1000 * s.done / s.total));
             }
         }
+        if (keysNote != null && System.currentTimeMillis() < keysNoteUntil) sb.insert(0, keysNote + "\n\n");  // AP_ANDROID_KEYS_PICK
         status.setText(sb.toString());
         status.setTextColor(color);
         String tail = s.tail();
@@ -201,6 +206,57 @@ public class RecompRun extends Activity {
         return t("Fall\u00f3: ", "Failed: ") + s.message;
     }
 
+    // AP_ANDROID_KEYS_PICK (apply_android_keys_pick.py): prod.keys picked with Android's file picker, from anywhere,
+    // copied to <port folder>/data/prod.keys (where phone_recomp.py reads it). The original stays where it was.
+    void pickKeys() {
+        String f = prefs().getString("folder", null);
+        if (f == null || !new File(f).isDirectory()) {
+            status.setText(t("Elige primero en el inicio la carpeta del port.", "First choose the port folder on the home screen."));
+            status.setTextColor(Color.rgb(255, 170, 120));
+            return;
+        }
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");   // .keys has no MIME type of its own
+        try {
+            startActivityForResult(i, PICK_KEYS);
+        } catch (Exception e) {
+            status.setText(t("No hay un selector de archivos: ", "No file picker: ") + e);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, android.content.Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_KEYS || result != RESULT_OK || data == null || data.getData() == null) return;
+        String f = prefs().getString("folder", null);
+        String msg;
+        boolean ok = false;
+        try {
+            byte[] buf = new byte[1024 * 1024];
+            int n = 0;
+            try (java.io.InputStream in = getContentResolver().openInputStream(data.getData())) {
+                for (int r; n < buf.length && (r = in.read(buf, n, buf.length - n)) > 0; ) n += r;
+                if (in.read() >= 0) throw new java.io.IOException(t("archivo de m\u00e1s de 1 MB", "file over 1 MB"));
+            }
+            File dir = new File(f, "data");
+            dir.mkdirs();
+            File dst = new File(dir, "prod.keys"), tmp = new File(dir, "prod.keys.tmp");
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                o.write(buf, 0, n);
+            }
+            if (dst.exists() && !dst.delete()) throw new java.io.IOException("cannot replace " + dst);
+            if (!tmp.renameTo(dst)) throw new java.io.IOException("cannot write " + dst);
+            msg = t("prod.keys copiado a ", "prod.keys copied to ") + dst.getPath();
+            ok = true;
+        } catch (Exception e) {
+            msg = t("No se pudo usar ese archivo: ", "That file could not be used: ") + e.getMessage();
+        }
+        keysNote = (ok ? "" : "! ") + msg;
+        keysNoteUntil = System.currentTimeMillis() + 8000;
+        show();
+    }
+
     void buildViews() {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -212,12 +268,9 @@ public class RecompRun extends Activity {
         page.addView(title);
         go = button(t("Recompilar", "Recompile"), new View.OnClickListener() { public void onClick(View v) { ask(null); } });
         stop = button(t("Detener", "Stop"), new View.OnClickListener() { public void onClick(View v) { RecompService.cancel(); } });
-        copy = button(t("Copiar \u00faltimas l\u00edneas", "Copy last lines"), new View.OnClickListener() { public void onClick(View v) {
-            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("recomp", RecompService.state.tail()));
-        } });
         back = button(t("Volver", "Back"), new View.OnClickListener() { public void onClick(View v) { finish(); } });
-        for (Button b : new Button[] {go, stop, copy, back}) page.addView(b);
+        keys = button(t("Elegir prod.keys", "Choose prod.keys"), new View.OnClickListener() { public void onClick(View v) { pickKeys(); } });  // AP_ANDROID_KEYS_PICK
+        for (Button b : new Button[] {go, keys, stop, back}) page.addView(b);
         status = text("", 14, Color.WHITE);
         status.setTypeface(Typeface.MONOSPACE);
         status.setPadding(0, dp(12), 0, dp(8));
