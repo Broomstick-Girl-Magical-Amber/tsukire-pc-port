@@ -477,8 +477,13 @@ size_t pending_limit_for(DecoderKind kind) {
     if (kind != DecoderKind::Audio) return pending_limit();
     static const size_t n = [] {
         const char* e = std::getenv("NX_MOVIE_AUDIO_PENDING");
-        long v = e && *e ? std::strtol(e, nullptr, 10) : 1024;
-        if (v < 64 || v > 8192) v = 1024;
+#ifdef __ANDROID__  // AP_MOVIE_AUDIO_DEFAULT: 1024 only where decoding is slow; on PC it froze the player
+        constexpr long kDefault = 1024;
+#else
+        constexpr long kDefault = 64;
+#endif
+        long v = e && *e ? std::strtol(e, nullptr, 10) : kDefault;
+        if (v < 64 || v > 8192) v = kDefault;
         if (e && *e) std::fprintf(stderr, "movie: NX_MOVIE_AUDIO_PENDING = %ld\n", v);
         return size_t(v);
     }();
