@@ -185,8 +185,8 @@ EDITS = [
      '''                        + "Si tienes actualizaciones o traducciones en .nsp, ponlas antes en la carpeta updates del port: "
                         + "se aplican al recompilar.\\n\\n"
                         + "Puedes salir de la app: sigue en segundo plano.''',
-     '''                        + "Si tienes actualizaciones o traducciones en .nsp, ponlas antes en la carpeta updates del port o "
-                        + "el\\u00edgelas con \\"Elegir actualizaci\\u00f3n\\". Se aplican al recompilar.\\n\\n"
+     '''                        + "Si tienes actualizaciones/parches o traducciones en .nsp, ponlos antes en la carpeta updates del port o "
+                        + "el\\u00edgelos con \\"Elegir actualizaci\\u00f3n/parche\\". Se aplican al recompilar.\\n\\n"
                         + "Puedes salir de la app, sigue en segundo plano.'''),
     ('../android/java/io/github/tsukire/launcher/RecompRun.java',
      '''"phone, and warms it up: better with the charger on.\\n\\n"''',
@@ -195,8 +195,8 @@ EDITS = [
      '''                        + "If you have updates or translations as .nsp, put them in the updates folder of the port first: "
                         + "they are applied when recompiling.\\n\\n"
                         + "You can leave the app: it goes on in the background.''',
-     '''                        + "If you have updates or translations as .nsp, put them in the updates folder of the port first or "
-                        + "choose them with \\"Choose update\\". They are applied when recompiling.\\n\\n"
+     '''                        + "If you have updates/patches or translations as .nsp, put them in the updates folder of the port first or "
+                        + "choose them with \\"Choose update/patch\\". They are applied when recompiling.\\n\\n"
                         + "You can leave the app, it goes on in the background.'''),
     ('../android/java/io/github/tsukire/launcher/RecompRun.java',
      '''t("Paso ", "Step ") + s.step + "/" + s.steps + ": " + s.stepText''',

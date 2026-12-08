@@ -1,17 +1,17 @@
 """apply_android_update_pick.py - choosing an update .nsp on the phone's recompilation screen (AP_ANDROID_UPDATE_PICK).
 
-RecompRun.java gets "Elegir actualizacion": Android's file picker for an update or patch .nsp anywhere on the phone or
+RecompRun.java gets "Elegir actualizacion/parche": Android's file picker for an update or patch .nsp anywhere on the phone or
 its SD card. Its path is kept (one per edition), not the file: nothing is copied or moved. The edition is found from the
 .nsp's own file list (the ticket's name carries the title ID; the base title is that ID without the update bits), so no
 keys are needed; a .nsp of the base game or of another title is refused, and one without a ticket asks for the edition.
-"Quitar actualizacion" forgets it. RecompService.java passes the chosen paths to phone_recomp.py (--update
+"Quitar actualizacion/parche" forgets it. RecompService.java passes the chosen paths to phone_recomp.py (--update
 <edition>=<path>), which processes them like the .nsp of <port>/updates, read where they are. A layer made from a
 chosen .nsp is removed by the next recompilation once it is no longer chosen, so what the screen shows is what is
 active. The .nsp of <port>/updates work as before.
 
 Touches only files outside the framework:
   ../android/recomp/phone_recomp.py                              --update, the chosen .nsp in step 4
-  ../android/java/io/github/tsukire/launcher/RecompService.java  passes --update
+  ../android/java/io/github/tsukire/launcher/RecompService.java  passes --update; the step name says updates/patches
   ../android/java/io/github/tsukire/launcher/RecompRun.java      the buttons, the picker, the edition check
 Idempotent (marker AP_ANDROID_UPDATE_PICK), all or nothing, keeps CRLF and BOM, --remove leaves the files byte for byte
 as they were. Builds on AP_ANDROID_KEYS_PICK (consolidated). No row in $Markers of recomp_tsukihime.ps1.
@@ -25,6 +25,11 @@ SVC = "../android/java/io/github/tsukire/launcher/RecompService.java"
 RUN = "../android/java/io/github/tsukire/launcher/RecompRun.java"
 
 EDITS = [
+    (SVC,
+     '''            case "updates": return "Actualizaciones y mods";
+''',
+     '''            case "updates": return "Actualizaciones/parches y mods";  // AP_ANDROID_UPDATE_PICK
+'''),
     # ---- phone_recomp.py
     (PY,
      '''    ap.add_argument("--hud-lib", help="libtsuki_hud.so (the phone); without it the HUD uses numpy (a PC)")
@@ -149,8 +154,8 @@ def drop_unpicked(c):
     (RUN,
      '''        for (Button b : new Button[] {go, keys, stop, back}) page.addView(b);
 ''',
-     '''        update = button(t("Elegir actualizaci\\u00f3n", "Choose update"), new View.OnClickListener() { public void onClick(View v) { pickUpdate(); } });  // AP_ANDROID_UPDATE_PICK
-        unupdate = button(t("Quitar actualizaci\\u00f3n", "Remove update"), new View.OnClickListener() { public void onClick(View v) { forgetUpdate(); } });
+     '''        update = button(t("Elegir actualizaci\\u00f3n/parche", "Choose update/patch"), new View.OnClickListener() { public void onClick(View v) { pickUpdate(); } });  // AP_ANDROID_UPDATE_PICK
+        unupdate = button(t("Quitar actualizaci\\u00f3n/parche", "Remove update/patch"), new View.OnClickListener() { public void onClick(View v) { forgetUpdate(); } });
         for (Button b : new Button[] {go, keys, update, unupdate, stop, back}) page.addView(b);
 '''),
     (RUN,
@@ -205,7 +210,7 @@ def drop_unpicked(c):
         StringBuilder sb = new StringBuilder();
         for (String ed : chosenUpdates()) {
             String p = prefs().getString("update_" + ed, "");
-            sb.append("\\n\\n").append(t("Actualizaci\\u00f3n elegida para la edici\\u00f3n ", "Update chosen for the "))
+            sb.append("\\n\\n").append(t("Actualizaci\\u00f3n/parche para la edici\\u00f3n ", "Update/patch for the "))
               .append(edName(ed)).append(t("", " edition")).append("\\n  ").append(p);
             if (!new File(p).isFile()) sb.append("\\n  ").append(t("No se encuentra el archivo, se usa la \\u00faltima ya procesada",
                                                                     "The file is not there, the last one processed is used"));
@@ -250,8 +255,8 @@ def drop_unpicked(c):
             note(t("Ese archivo no es un .nsp. Las actualizaciones y los parches van en .nsp.",
                    "That file is not an .nsp. Updates and patches come as .nsp."), false);
         } else if ("base".equals(ed)) {
-            note(t("Ese .nsp es el juego base, no una actualizaci\\u00f3n. Ponlo en la carpeta del port como dump.",
-                   "That .nsp is the base game, not an update. Put it in the port folder as the dump."), false);
+            note(t("Ese .nsp es el juego base, no una actualizaci\\u00f3n/parche. Ponlo en la carpeta del port como dump.",
+                   "That .nsp is the base game, not an update/patch. Put it in the port folder as the dump."), false);
         } else if ("other".equals(ed)) {
             note(t("Ese .nsp no es de Tsukihime.", "That .nsp is not of Tsukihime."), false);
         } else if (ed != null) {
@@ -259,7 +264,7 @@ def drop_unpicked(c):
         } else {
             final String[] eds = {"global", "japan"};
             new AlertDialog.Builder(this)
-                .setTitle(t("\\u00bfDe qu\\u00e9 edici\\u00f3n es esta actualizaci\\u00f3n?", "Which edition is this update for?"))
+                .setTitle(t("\\u00bfDe qu\\u00e9 edici\\u00f3n es esta actualizaci\\u00f3n/parche?", "Which edition is this update/patch for?"))
                 .setItems(new String[] {t("Edici\\u00f3n global", "Global edition"), t("Edici\\u00f3n japonesa", "Japanese edition")},
                           new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) { keepUpdate(eds[which], path); }
@@ -271,8 +276,8 @@ def drop_unpicked(c):
 
     void keepUpdate(String ed, String path) {
         prefs().edit().putString("update_" + ed, path).apply();
-        note(t("Actualizaci\\u00f3n elegida para la edici\\u00f3n " + edName(ed) + ". Se aplica al recompilar esa edici\\u00f3n.",
-               "Update chosen for the " + edName(ed) + " edition. It is applied when that edition is recompiled."), true);
+        note(t("Actualizaci\\u00f3n/parche listo para la edici\\u00f3n " + edName(ed) + ". Se aplica al recompilar esa edici\\u00f3n.",
+               "Update/patch ready for the " + edName(ed) + " edition. It is applied when that edition is recompiled."), true);
     }
 
     void forgetUpdate() {
@@ -285,7 +290,7 @@ def drop_unpicked(c):
         String[] names = new String[eds.size()];
         for (int i = 0; i < names.length; i++) names[i] = t("Edici\\u00f3n ", "") + edName(eds.get(i)) + t("", " edition");
         new AlertDialog.Builder(this)
-            .setTitle(t("\\u00bfQu\\u00e9 actualizaci\\u00f3n quitar?", "Which update to remove?"))
+            .setTitle(t("\\u00bfQu\\u00e9 actualizaci\\u00f3n/parche quitar?", "Which update/patch to remove?"))
             .setItems(names, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int which) { dropUpdate(eds.get(which)); }
             })
@@ -295,8 +300,8 @@ def drop_unpicked(c):
 
     void dropUpdate(String ed) {
         prefs().edit().remove("update_" + ed).apply();
-        note(t("Actualizaci\\u00f3n quitada. La pr\\u00f3xima recompilaci\\u00f3n de la edici\\u00f3n " + edName(ed) + " deja el juego sin ella.",
-               "Update removed. The next recompilation of the " + edName(ed) + " edition leaves the game without it."), true);
+        note(t("Se quit\\u00f3 la actualizaci\\u00f3n/parche. La pr\\u00f3xima recompilaci\\u00f3n de la edici\\u00f3n " + edName(ed) + " deja el juego sin ella.",
+               "Update/patch removed. The next recompilation of the " + edName(ed) + " edition leaves the game without it."), true);
     }
 
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }

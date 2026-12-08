@@ -112,15 +112,15 @@ public class RecompRun extends Activity {
                         + "tel\u00e9fono, y lo calienta, as\u00ed que mejor con el cargador puesto.\n\n"
                         + "Necesita unos 3 GB libres en el tel\u00e9fono mientras trabaja, que se borran al terminar, y unos "
                         + "200 MB en la carpeta del port.\n\n"
-                        + "Si tienes actualizaciones o traducciones en .nsp, ponlas antes en la carpeta updates del port o "
-                        + "el\u00edgelas con \"Elegir actualizaci\u00f3n\". Se aplican al recompilar.\n\n"
+                        + "Si tienes actualizaciones/parches o traducciones en .nsp, ponlos antes en la carpeta updates del port o "
+                        + "el\u00edgelos con \"Elegir actualizaci\u00f3n/parche\". Se aplican al recompilar.\n\n"
                         + "Puedes salir de la app, sigue en segundo plano. Si se detiene, la pr\u00f3xima vez contin\u00faa.",
                           "The game is recompiled from your dump, without a PC. It takes 10 to 20 minutes, depending on your "
                         + "phone, and warms it up, so better with the charger on.\n\n"
                         + "It needs about 3 GB free on the phone while it works, deleted at the end, and about 200 MB in "
                         + "the port folder.\n\n"
-                        + "If you have updates or translations as .nsp, put them in the updates folder of the port first or "
-                        + "choose them with \"Choose update\". They are applied when recompiling.\n\n"
+                        + "If you have updates/patches or translations as .nsp, put them in the updates folder of the port first or "
+                        + "choose them with \"Choose update/patch\". They are applied when recompiling.\n\n"
                         + "You can leave the app, it goes on in the background. If it stops, the next run goes on."))
             .setNegativeButton(t("Volver", "Back"), null)
             .setPositiveButton(t("Recompilar", "Recompile"), new DialogInterface.OnClickListener() {
@@ -166,7 +166,7 @@ public class RecompRun extends Activity {
         StringBuilder sb = new StringBuilder();
         long end = running ? System.currentTimeMillis() : s.endedMs;
         long secs = s.startedMs > 0 ? (end - s.startedMs) / 1000 : 0;
-        int color = Color.WHITE;
+        int color = Style.TEXT;  // AP_ANDROID_STYLE
         if (s.startedMs == 0) {
             String m = missing();
             sb.append(m != null ? m : t("Listo para recompilar el juego desde el dump de la carpeta del port.",
@@ -275,28 +275,32 @@ public class RecompRun extends Activity {
     void buildViews() {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(Color.rgb(16, 20, 34));
+        page.setBackground(Style.background());  // AP_ANDROID_STYLE
         page.setPadding(dp(20), dp(28), dp(20), dp(16));
         title = text(t("Recompilar en el tel\u00e9fono", "Recompile on the phone"), 20, Color.WHITE);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(0, 0, 0, dp(12));
+        Style.title(title);  // AP_ANDROID_STYLE
         page.addView(title);
         go = button(t("Recompilar", "Recompile"), new View.OnClickListener() { public void onClick(View v) { ask(null); } });
         stop = button(t("Detener", "Stop"), new View.OnClickListener() { public void onClick(View v) { RecompService.cancel(); } });
         back = button(t("Volver", "Back"), new View.OnClickListener() { public void onClick(View v) { finish(); } });
         keys = button(t("Elegir prod.keys", "Choose prod.keys"), new View.OnClickListener() { public void onClick(View v) { pickKeys(); } });  // AP_ANDROID_KEYS_PICK
-        update = button(t("Elegir actualizaci\u00f3n", "Choose update"), new View.OnClickListener() { public void onClick(View v) { pickUpdate(); } });  // AP_ANDROID_UPDATE_PICK
-        unupdate = button(t("Quitar actualizaci\u00f3n", "Remove update"), new View.OnClickListener() { public void onClick(View v) { forgetUpdate(); } });
+        update = button(t("Elegir actualizaci\u00f3n/parche", "Choose update/patch"), new View.OnClickListener() { public void onClick(View v) { pickUpdate(); } });  // AP_ANDROID_UPDATE_PICK
+        unupdate = button(t("Quitar actualizaci\u00f3n/parche", "Remove update/patch"), new View.OnClickListener() { public void onClick(View v) { forgetUpdate(); } });
         for (Button b : new Button[] {go, keys, update, unupdate, stop, back}) page.addView(b);
         status = text("", 14, Color.WHITE);
         status.setTypeface(Typeface.MONOSPACE);
-        status.setPadding(0, dp(12), 0, dp(8));
+        Style.card(status);  // AP_ANDROID_STYLE
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sp.setMargins(0, dp(6), 0, dp(8));
+        status.setLayoutParams(sp);
         page.addView(status);
+        Style.primary(go);  // AP_ANDROID_STYLE
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         page.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         linesView = new ScrollView(this);
         lines = text("", 11, Color.rgb(200, 206, 220));
-        lines.setTypeface(Typeface.MONOSPACE);
+        Style.logCard(lines);  // AP_ANDROID_STYLE
         lines.setTextIsSelectable(true);
         linesView.addView(lines);
         page.addView(linesView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -352,7 +356,7 @@ public class RecompRun extends Activity {
         StringBuilder sb = new StringBuilder();
         for (String ed : chosenUpdates()) {
             String p = prefs().getString("update_" + ed, "");
-            sb.append("\n\n").append(t("Actualizaci\u00f3n elegida para la edici\u00f3n ", "Update chosen for the "))
+            sb.append("\n\n").append(t("Actualizaci\u00f3n/parche para la edici\u00f3n ", "Update/patch for the "))
               .append(edName(ed)).append(t("", " edition")).append("\n  ").append(p);
             if (!new File(p).isFile()) sb.append("\n  ").append(t("No se encuentra el archivo, se usa la \u00faltima ya procesada",
                                                                     "The file is not there, the last one processed is used"));
@@ -397,8 +401,8 @@ public class RecompRun extends Activity {
             note(t("Ese archivo no es un .nsp. Las actualizaciones y los parches van en .nsp.",
                    "That file is not an .nsp. Updates and patches come as .nsp."), false);
         } else if ("base".equals(ed)) {
-            note(t("Ese .nsp es el juego base, no una actualizaci\u00f3n. Ponlo en la carpeta del port como dump.",
-                   "That .nsp is the base game, not an update. Put it in the port folder as the dump."), false);
+            note(t("Ese .nsp es el juego base, no una actualizaci\u00f3n/parche. Ponlo en la carpeta del port como dump.",
+                   "That .nsp is the base game, not an update/patch. Put it in the port folder as the dump."), false);
         } else if ("other".equals(ed)) {
             note(t("Ese .nsp no es de Tsukihime.", "That .nsp is not of Tsukihime."), false);
         } else if (ed != null) {
@@ -406,7 +410,7 @@ public class RecompRun extends Activity {
         } else {
             final String[] eds = {"global", "japan"};
             new AlertDialog.Builder(this)
-                .setTitle(t("\u00bfDe qu\u00e9 edici\u00f3n es esta actualizaci\u00f3n?", "Which edition is this update for?"))
+                .setTitle(t("\u00bfDe qu\u00e9 edici\u00f3n es esta actualizaci\u00f3n/parche?", "Which edition is this update/patch for?"))
                 .setItems(new String[] {t("Edici\u00f3n global", "Global edition"), t("Edici\u00f3n japonesa", "Japanese edition")},
                           new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) { keepUpdate(eds[which], path); }
@@ -418,8 +422,8 @@ public class RecompRun extends Activity {
 
     void keepUpdate(String ed, String path) {
         prefs().edit().putString("update_" + ed, path).apply();
-        note(t("Actualizaci\u00f3n elegida para la edici\u00f3n " + edName(ed) + ". Se aplica al recompilar esa edici\u00f3n.",
-               "Update chosen for the " + edName(ed) + " edition. It is applied when that edition is recompiled."), true);
+        note(t("Actualizaci\u00f3n/parche listo para la edici\u00f3n " + edName(ed) + ". Se aplica al recompilar esa edici\u00f3n.",
+               "Update/patch ready for the " + edName(ed) + " edition. It is applied when that edition is recompiled."), true);
     }
 
     void forgetUpdate() {
@@ -432,7 +436,7 @@ public class RecompRun extends Activity {
         String[] names = new String[eds.size()];
         for (int i = 0; i < names.length; i++) names[i] = t("Edici\u00f3n ", "") + edName(eds.get(i)) + t("", " edition");
         new AlertDialog.Builder(this)
-            .setTitle(t("\u00bfQu\u00e9 actualizaci\u00f3n quitar?", "Which update to remove?"))
+            .setTitle(t("\u00bfQu\u00e9 actualizaci\u00f3n/parche quitar?", "Which update/patch to remove?"))
             .setItems(names, new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int which) { dropUpdate(eds.get(which)); }
             })
@@ -442,8 +446,8 @@ public class RecompRun extends Activity {
 
     void dropUpdate(String ed) {
         prefs().edit().remove("update_" + ed).apply();
-        note(t("Actualizaci\u00f3n quitada. La pr\u00f3xima recompilaci\u00f3n de la edici\u00f3n " + edName(ed) + " deja el juego sin ella.",
-               "Update removed. The next recompilation of the " + edName(ed) + " edition leaves the game without it."), true);
+        note(t("Se quit\u00f3 la actualizaci\u00f3n/parche. La pr\u00f3xima recompilaci\u00f3n de la edici\u00f3n " + edName(ed) + " deja el juego sin ella.",
+               "Update/patch removed. The next recompilation of the " + edName(ed) + " edition leaves the game without it."), true);
     }
 
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
@@ -457,7 +461,7 @@ public class RecompRun extends Activity {
     }
 
     Button button(String label, View.OnClickListener l) {
-        Button b = new Button(this);
+        Button b = Style.button(this);  // AP_ANDROID_STYLE
         b.setText(label);
         b.setAllCaps(false);
         b.setOnClickListener(l);

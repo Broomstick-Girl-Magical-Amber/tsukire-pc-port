@@ -351,7 +351,7 @@ public class RecompService extends Service {
             case "dump": return "Buscando el dump y su edici\u00f3n";
             case "prepare": return "Leyendo el dump, la tabla del RomFS, exefs y shaders";
             case "verify": return "Comprobando main";
-            case "updates": return "Actualizaciones y mods";
+            case "updates": return "Actualizaciones/parches y mods";  // AP_ANDROID_UPDATE_PICK
             case "analysis": return "Analizando main y sdk";
             case "recompile": return "Recompilando main y sdk";
             case "fonts": return "Fuente y barras laterales";
