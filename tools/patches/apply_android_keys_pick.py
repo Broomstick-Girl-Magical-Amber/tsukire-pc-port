@@ -13,6 +13,8 @@ Apply: cd <root>/framework; private/venv/Scripts/python ../tools/patches/apply_a
 from _patch import run
 
 MARK = "AP_ANDROID_KEYS_PICK"
+CONSOLIDATED = ("part of the tree for good: apply_android_texts.py rewrites the launcher texts it added, and "
+                "apply_android_update_pick.py builds on the recompilation screen")
 RUN = "../android/java/io/github/tsukire/launcher/RecompRun.java"
 
 EDITS = [

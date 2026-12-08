@@ -141,7 +141,7 @@ final class RecompKit {
         if (need == 0) return 0;
         long free = freeBytes(ctx.getFilesDir());
         if (free < need + (64L << 20))
-            throw new IOException(String.format(java.util.Locale.ROOT, "not enough space: %d MB needed, %d MB free",
+            throw new IOException(String.format(java.util.Locale.ROOT, "not enough space for the recompilation kit, %d MB needed, %d MB free",  // AP_ANDROID_TEXTS
                                                 (need + (64L << 20)) >> 20, free >> 20));
         int written = 0;
         root.mkdirs();

@@ -25,6 +25,7 @@ Apply: cd <root>\\framework; private\\venv\\Scripts\\python ..\\tools\\patches\\
 from _patch import run
 
 MARK = "AP_ANY_CONTAINER"
+CONSOLIDATED = ("part of the tree for good: apply_android_texts.py rewrites the launcher texts it added")
 RD = "games/tsukihime_common/romfs_direct.cpp"
 PY = "../tools/internal/romfs_source.py"
 JAVA = "../android/java/io/github/tsukire/launcher/Home.java"

@@ -18,6 +18,7 @@ Apply: cd <root>/framework; private/venv/Scripts/python ../tools/patches/apply_a
 from _patch import run
 
 MARK = "AP_ANDROID_EDITION_PICK"
+CONSOLIDATED = ("part of the tree for good: apply_android_texts.py rewrites the launcher texts it added")
 HOME = "../android/java/io/github/tsukire/launcher/Home.java"
 
 EDITS = [

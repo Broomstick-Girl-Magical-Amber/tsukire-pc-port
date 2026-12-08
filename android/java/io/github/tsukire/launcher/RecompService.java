@@ -128,7 +128,7 @@ public class RecompService extends Service {
 
     // Android 15+: the 6 hours of a dataSync service are over. Stopped as a cancel (resumed by the next run).
     public void onTimeout(int startId, int fgsType) {
-        state.line(t("Android detuvo la recompilaci\u00f3n: l\u00edmite de tiempo de un servicio.", "Android stopped the recompilation: time limit of a service."));
+        state.line(t("Android detuvo la recompilaci\u00f3n por el l\u00edmite de tiempo de un servicio.", "Android stopped the recompilation, a service's time limit."));  // AP_ANDROID_TEXTS
         cancel();
     }
 
@@ -188,6 +188,10 @@ public class RecompService extends Service {
             if (hudLib.isFile()) add(cmd, "--hud-lib", hudLib.getPath());
             if (edition != null) add(cmd, "--edition", edition);
             if (dump != null) add(cmd, "--dump", dump);
+            for (String ed : new String[] {"global", "japan"}) {   // AP_ANDROID_UPDATE_PICK: the .nsp chosen in RecompRun
+                String u = getSharedPreferences("launcher", MODE_PRIVATE).getString("update_" + ed, null);
+                if (u != null) add(cmd, "--update", ed + "=" + u);
+            }
             cmd.add("--harness");   // the last option: it takes the rest
             cmd.add(kit.exe("harness").getPath());
             ProcessBuilder pb = new ProcessBuilder(cmd);
@@ -233,7 +237,7 @@ public class RecompService extends Service {
             try {
                 writeStamp(this, new File(s.message));
             } catch (Exception e) {
-                s.line(t("No se pudo anotar la versi\u00f3n: ", "Could not note the version: ") + e);
+                s.line(t("No se pudo anotar la versi\u00f3n. ", "Could not note the version. ") + e);
             }
         }
         s.running = false;
@@ -345,7 +349,7 @@ public class RecompService extends Service {
         if (!es) return english.isEmpty() ? name : Character.toUpperCase(english.charAt(0)) + english.substring(1);
         switch (name) {
             case "dump": return "Buscando el dump y su edici\u00f3n";
-            case "prepare": return "Leyendo el dump: tabla del RomFS, exefs y shaders";
+            case "prepare": return "Leyendo el dump, la tabla del RomFS, exefs y shaders";
             case "verify": return "Comprobando main";
             case "updates": return "Actualizaciones y mods";
             case "analysis": return "Analizando main y sdk";
@@ -367,8 +371,8 @@ public class RecompService extends Service {
         if (now - lastNote < 1000) return;   // at most once a second
         lastNote = now;
         State s = state;
-        String title = t("Recompilando ", "Recompiling ") + s.step + "/" + s.steps;
-        String text = s.stepText + (s.total > 0 ? String.format(Locale.ROOT, ": %d/%d", s.done, s.total) : "");
+        String title = t("Recompilando, paso ", "Recompiling, step ") + s.step + t(" de ", " of ") + s.steps;  // AP_ANDROID_TEXTS
+        String text = s.stepText + (s.total > 0 ? String.format(Locale.ROOT, t(", %d de %d", ", %d of %d"), s.done, s.total) : "");
         nm().notify(NOTE_ID, note(title, text, (int) Math.min(s.done, Integer.MAX_VALUE), (int) Math.min(s.total, Integer.MAX_VALUE), true));
     }
 

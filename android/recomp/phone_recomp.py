@@ -484,6 +484,8 @@ def do_updates(c):
     upd = os.path.join(c.data, "updates")
     mods = mods_dir(c)
     nsps = update_nsps(c)
+    nsps += [p for p in picked_nsps(c) if layer_name(p) not in {layer_name(n) for n in nsps}]   # AP_ANDROID_UPDATE_PICK
+    drop_unpicked(c)
     for f in [f for f in nsps if os.path.basename(f).startswith("_")]:
         info(f"updates/{os.path.basename(f)}: skipped (starts with _)")
     nsps = [f for f in nsps if not os.path.basename(f).startswith("_")]
@@ -544,6 +546,8 @@ def do_updates(c):
         if "main" in (j.get("exefs_different") or []):
             write_crlf(os.path.join(layer, "requires_main.txt"), sha256_file(os.path.join(tmp, "exefs", "main")).upper())
         write_crlf(os.path.join(tmp, "source.txt"), stamp)
+        if f in picked_nsps(c):   # AP_ANDROID_UPDATE_PICK: chosen in the app; its layer goes when it is no longer chosen
+            write_crlf(os.path.join(tmp, "picked.txt"), f)
         if os.path.exists(dst):
             shutil.rmtree(dst)
         os.replace(tmp, dst)
@@ -625,7 +629,52 @@ def inputs_key(c):
     mods = mods_dir(c)
     if os.path.isdir(mods):
         hand = sorted(d for d in os.listdir(mods) if os.path.isdir(os.path.join(mods, d)) and not is_update_layer(os.path.join(mods, d)))
-    return [nsps, hand]
+    return [nsps, hand, picked_key(c)]   # AP_ANDROID_UPDATE_PICK
+
+
+# ---------------------------------------------------------------------------------- updates chosen in the app
+# AP_ANDROID_UPDATE_PICK (apply_android_update_pick.py)
+def picked_nsps(c):
+    """The .nsp chosen in the app for this edition (or for no edition in particular) that are there now."""
+    out = []
+    for ed, p in getattr(c, "picked", []):
+        if ed not in (None, c.edition):
+            continue
+        if os.path.isfile(p):
+            out.append(p)
+    return out
+
+
+def picked_key(c):
+    out = []
+    for p in picked_nsps(c):
+        st = os.stat(p)
+        out.append([p, st.st_size, int(st.st_mtime)])
+    return out
+
+
+def drop_unpicked(c):
+    """A layer made from a .nsp chosen in the app goes once that .nsp is no longer chosen (and is not in updates/). A
+    chosen .nsp that cannot be read now (a card taken out) keeps its layer."""
+    upd = os.path.join(c.data, "updates")
+    if not os.path.isdir(upd):
+        return
+    chosen = {os.path.abspath(p) for ed, p in getattr(c, "picked", []) if ed in (None, c.edition)}
+    for ed, p in getattr(c, "picked", []):
+        if ed in (None, c.edition) and not os.path.isfile(p):
+            warn(f"the update chosen in the app cannot be read now, its last processing is kept: {p}")
+    in_folder = {os.path.basename(p) for p in update_nsps(c)}
+    for d in sorted(os.listdir(upd)):
+        mark = os.path.join(upd, d, "picked.txt")
+        if not os.path.isfile(mark):
+            continue
+        path = read_text(mark)
+        if os.path.abspath(path) in chosen or os.path.basename(path) in in_folder:
+            continue
+        layer = os.path.join(mods_dir(c), d)
+        if is_update_layer(layer):
+            shutil.rmtree(layer)
+        info(f"update {os.path.basename(path)} is no longer chosen in the app: removed")
 
 
 # --------------------------------------------------------------------------------------------------------- HUD
@@ -855,6 +904,8 @@ def main():
     ap.add_argument("--harness", nargs="+", help="spirv_harness (and its arguments before ours, e.g. dotnet <dll>)")
     ap.add_argument("--spirv-val", help="spirv-val to validate the shaders with (default: no validation)")
     ap.add_argument("--hud-lib", help="libtsuki_hud.so (the phone); without it the HUD uses numpy (a PC)")
+    ap.add_argument("--update", action="append", default=[], metavar="[EDITION=]NSP",   # AP_ANDROID_UPDATE_PICK
+                    help="an update .nsp chosen in the app, read where it is (repeatable; EDITION=japan|global)")
     ap.add_argument("--python", default=sys.executable, help="python for the sub-steps (default: this one)")
     ap.add_argument("--edition", help="japan or global (default: the one dump found)")
     ap.add_argument("--dump", help="a dump outside the port folder")
@@ -877,6 +928,10 @@ def main():
     c.python = absp(a.python)
     c.spirv_val = absp(a.spirv_val)
     c.hud_lib = absp(a.hud_lib)
+    c.picked = []   # AP_ANDROID_UPDATE_PICK: (edition or None, path) of the .nsp chosen in the app
+    for u in a.update:
+        ed, _, p = u.partition("=") if u.split("=", 1)[0] in ("japan", "global") else ("", "", u)
+        c.picked.append((ed or None, os.path.abspath(p)))
     c.main_nso, c.main_from = None, ""
     c.dump = absp(a.dump)
     c.force_build_id = a.force_build_id
@@ -953,7 +1008,7 @@ def main():
         info(f"edition {c.edition}: {os.path.basename(c.dump_path)} -> {c.data}; {c.jobs} at a time")
         state.mark("dump")
 
-        plan = [(2, "prepare", "reading the dump: RomFS table, exefs and shaders", do_prepare),
+        plan = [(2, "prepare", "reading the dump, the RomFS table, exefs and shaders", do_prepare),   # AP_ANDROID_TEXTS
                 (3, "verify", "checking main", do_verify),
                 (4, "updates", "updates and mods", do_updates),
                 (5, "analysis", "analysing main and sdk", do_analysis),
