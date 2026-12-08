@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "about": "The recipe of the port: what recompiling and building the game needs to know, read by the PC scripts (tools/recomp_tsukihime.ps1, tools/internal/regen_tsuki*.ps1, tools/android/build_game.ps1, through tools/internal/recipe.ps1) and by the phone (the recompilation kit of the APK). Change it here, once. Check it with: powershell -ExecutionPolicy Bypass -File tools\\internal\\recipe.ps1 -Check",
+  "font_sha256": "8EA2D3ECEECB43A55F2567F7A8ABF85A5BB1F4FCA9A53E4786B7773F2C6F9D56",
+  "bases": {
+    "main": "0x4000000000",
+    "sdk": "0x4010000000"
+  },
+  "editions": {
+    "japan": {
+      "program_id": "01001DC01486A000",
+      "build_id": "94a8cbee6e48575ec8c90e3079608082a9a29b61",
+      "romfs_files": 16729,
+      "data": "data/tsuki",
+      "game": "tsukihime",
+      "regen": "regen_tsuki.ps1",
+      "other": "global",
+      "recomp_env": {
+        "NX_RECOMP_JT_LSR": "1",
+        "NX_RECOMP_JT_MOV": "1",
+        "NX_RECOMP_HOOKS": "main:tsuki_lookup:0xa90c0,0x1278,0xd10283ff;sdk:memcmp:memcmp;main:tsuki_name_table:0x56720,0xa88,0xd10143ff"
+      }
+    },
+    "global": {
+      "program_id": "010057A01E4D4000",
+      "build_id": "b825b1746fa69a0ab8fab386321de8d02d10a3ac",
+      "romfs_files": 16835,
+      "data": "data/tsuki_global",
+      "game": "tsukihime_global",
+      "regen": "regen_tsuki_global.ps1",
+      "other": "japan",
+      "recomp_env": {
+        "NX_RECOMP_JT_LSR": "1",
+        "NX_RECOMP_JT_FUERA": "1",
+        "NX_RECOMP_RELR": "1",
+        "NX_RECOMP_JT_MOV": "1"
+      }
+    }
+  },
+  "android": {
+    "compile_flags": [
+      "-std=gnu++20", "-O2", "-DNDEBUG", "-DANDROID", "-fPIC", "-fvisibility=hidden", "-fno-semantic-interposition",
+      "-march=armv8.2-a+crypto", "-fdata-sections", "-ffunction-sections", "-funwind-tables", "-fstack-protector-strong",
+      "-Wno-unused-label", "-Wno-unused-value", "-Wno-parentheses-equality", "-Wno-unused-variable",
+      "-Wno-unused-but-set-variable", "-Wno-constant-logical-operand", "-Wno-unused-function"
+    ],
+    "link_flags": [
+      "-Wl,--build-id=sha1", "-Wl,-z,max-page-size=16384", "-Wl,-z,noexecstack", "-Wl,-z,relro", "-Wl,-z,now",
+      "-Wl,--no-undefined", "-Wl,--strip-all", "-Wl,--exclude-libs,libunwind.a", "-u", "ANativeActivity_onCreate"
+    ],
+    "deps": ["avformat", "avcodec", "swscale", "swresample", "avutil", "opus", "jpeg", "png16", "z"],
+    "system_libs": ["mediandk", "android", "log", "aaudio", "m", "dl", "c"]
+  }
+}

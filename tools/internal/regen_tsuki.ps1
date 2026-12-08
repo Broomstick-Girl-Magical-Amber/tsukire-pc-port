@@ -21,7 +21,13 @@ $Root = [IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
 $Framework = Join-Path $Root 'framework'
 $ExeFS = Join-Path $Root 'data\tsuki\exefs'
 $Gen = Join-Path $Root 'data\tsuki\gen'
-$Bases = @{ main = '0x4000000000'; sdk = '0x4010000000' }
+# AP_RECIPE (apply_recipe.py): the bases and the recompiler options (NX_RECOMP_*) of the japan edition come from
+# tools\internal\recipe.json. They are set right before each module, after the NX_RECOMP_* lines of this script (other
+# patchers own them), so the recipe wins; every variable they set is given back as it was at the end.
+. (Join-Path $PSScriptRoot 'recipe.ps1')
+$Recipe = RecipeRead
+$Bases = RecipeBases $Recipe
+$RecipeSaved = $null
 $OnLinux = [bool]((Test-Path variable:IsLinux) -and $IsLinux)   # PowerShell 7 on Linux (in 5.1 the variable does not exist)
 $Python = if ($OnLinux) { Join-Path $Framework 'private/venv/bin/python' } else { Join-Path $Framework 'private\venv\Scripts\python.exe' }
 
@@ -62,7 +68,8 @@ try {
     foreach ($m in $Modules) {
         if (-not $Bases.ContainsKey($m)) { throw "unknown module: $m (known: $($Bases.Keys -join ', '))" }
         if ("$env:NX_RECOMP_HOOKS" -notlike '*:tsuki_name_table:*') { $env:NX_RECOMP_HOOKS = "$env:NX_RECOMP_HOOKS;main:tsuki_name_table:0x56720,0xa88,0xd10143ff" }  # AP_HOOK_NAME_TABLE
-        Write-Host "== recomp $m (base $($Bases[$m]), NX_RECOMP_JT_LSR=1, NX_RECOMP_JT_MOV=1)"
+        RecipeEnvApply $Recipe 'japan' ([ref]$RecipeSaved)  # AP_RECIPE
+        Write-Host "== recomp $m (base $($Bases[$m]), $(RecipeEnvText $Recipe 'japan'))"
         $src = if ($m -eq 'main' -and $MainNso) { [IO.Path]::GetFullPath($MainNso) } else { Join-Path $ExeFS $m }
         if ($src -ne (Join-Path $ExeFS $m)) { Write-Host "   main from $src" }
         & $Python -m recomp $src (Join-Path $Gen $m) --name $m --base $Bases[$m]
@@ -70,6 +77,7 @@ try {
     }
 } finally {
     Pop-Location
+    RecipeEnvRestore $RecipeSaved  # AP_RECIPE: before the lines below give back their own
     if ($null -eq $prev) { Remove-Item Env:NX_RECOMP_JT_LSR -ErrorAction SilentlyContinue } else { $env:NX_RECOMP_JT_LSR = $prev }
     if ($null -eq $prevJtMov) { Remove-Item Env:NX_RECOMP_JT_MOV -ErrorAction SilentlyContinue } else { $env:NX_RECOMP_JT_MOV = $prevJtMov }
     if ($null -eq $prevHooks) { Remove-Item Env:NX_RECOMP_HOOKS -ErrorAction SilentlyContinue } else { $env:NX_RECOMP_HOOKS = $prevHooks }  # AP_RECOMP_HOOKS

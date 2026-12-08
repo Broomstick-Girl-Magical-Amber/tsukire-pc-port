@@ -89,6 +89,25 @@ def icon_bytes(im):
     return struct.pack("<HH", a.shape[1], a.shape[0]) + a.tobytes()
 
 
+def icons_section(root):
+    """AP_ANDROID_PHONE_HUD: the icons of manual_<hash>.bin after the table: rows x Xbox, rows x PlayStation, every key
+    and the unassigned key. They do not depend on the game: hud_prebuilt.py makes them once for the phone."""
+    sliced = os.path.join(root, "utils", "hud_sliced")
+    icons_dir = os.path.join(root, "utils", "KeyboardButtons", "keyboard-input-icons")
+    body = b""
+    for dev, table in (("xbox", XBOX), ("ps", PS)):
+        for b in BUTTONS:
+            body += icon_bytes(fit(to_white(compose(sliced, dev, table[b])), ICON, ICON))
+    for vk in sorted(VK):
+        ic = key_icon(VK[vk], icons_dir, icons_dir)
+        bb = ic.getchannel("A").getbbox()
+        body += struct.pack("<H", vk) + icon_bytes(fit(ic.crop(bb) if bb else ic, KEY_W, ICON))
+    ic = labelled_key(icons_dir, "–")
+    bb = ic.getchannel("A").getbbox()
+    body += struct.pack("<H", K_UNASSIGNED) + icon_bytes(fit(ic.crop(bb) if bb else ic, KEY_W, ICON))
+    return body
+
+
 def build(linear, w, h, root, out_path):
     a = decode_bc7(linear, w, h)
     boxes = find_icons(a)
@@ -105,16 +124,7 @@ def build(linear, w, h, root, out_path):
         cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
         rows += struct.pack("<HHHH", cx - KEY_W // 2, cy - ICON // 2, KEY_W, ICON) + b.encode().ljust(8, b"\0")
     body = struct.pack("<I", len(blocks)) + blocks
-    for dev, table in (("xbox", XBOX), ("ps", PS)):
-        for b in BUTTONS:
-            body += icon_bytes(fit(to_white(compose(sliced, dev, table[b])), ICON, ICON))
-    for vk in sorted(VK):
-        ic = key_icon(VK[vk], icons_dir, icons_dir)
-        bb = ic.getchannel("A").getbbox()
-        body += struct.pack("<H", vk) + icon_bytes(fit(ic.crop(bb) if bb else ic, KEY_W, ICON))
-    ic = labelled_key(icons_dir, "–")
-    bb = ic.getchannel("A").getbbox()
-    body += struct.pack("<H", K_UNASSIGNED) + icon_bytes(fit(ic.crop(bb) if bb else ic, KEY_W, ICON))
+    body += icons_section(root)  # AP_ANDROID_PHONE_HUD: the same bytes, made by icons_section
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     with open(out_path, "wb") as f:
         f.write(head + rows + body)

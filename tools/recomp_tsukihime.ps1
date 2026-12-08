@@ -107,15 +107,13 @@ if (-not $Keys) { $Keys = Join-Path $Root 'data\prod.keys' }
 # ---------------------------------------------------------------------------------------------- measured data
 # Build IDs: japan taken from data\tsuki\exefs\main (2026-10-18), global from tsukihime-global.md (Stage 1).
 # Romfs files: those of data\tsuki*\extract today (only a warning if it differs).
-$Editions = @{
-    japan  = @{ ProgramId = [Convert]::ToUInt64('01001DC01486A000', 16); BuildId = '94a8cbee6e48575ec8c90e3079608082a9a29b61'
-                Data = 'data\tsuki'; Game = 'tsukihime'; Regen = 'regen_tsuki.ps1'; RomfsFiles = 16729
-                Other = 'global' }
-    global = @{ ProgramId = [Convert]::ToUInt64('010057A01E4D4000', 16); BuildId = 'b825b1746fa69a0ab8fab386321de8d02d10a3ac'
-                Data = 'data\tsuki_global'; Game = 'tsukihime_global'; Regen = 'regen_tsuki_global.ps1'
-                RomfsFiles = 16835; Other = 'japan' }
-}
-$FontSha256 = '8EA2D3ECEECB43A55F2567F7A8ABF85A5BB1F4FCA9A53E4786B7773F2C6F9D56'  # fonts\shared_0.ttf of today
+# AP_RECIPE (apply_recipe.py): the editions and the font's SHA-256 come from tools\internal\recipe.json, the recipe the
+# phone's recompilation reads too (tools\internal\recipe.ps1 -Check shows it). $Editions keeps its form:
+# @{ japan = @{ ProgramId; BuildId; Data; Game; Regen; RomfsFiles; Other }; global = @{ ... } }
+. (Join-Path $PSScriptRoot 'internal\recipe.ps1')
+$Recipe = RecipeRead
+$Editions = RecipeEditions $Recipe
+$FontSha256 = "$($Recipe.font_sha256)".ToUpperInvariant()
 
 # Markers: string each apply_*.py uses to detect that it is already applied (read from the patchers).
 # Ed: both | japan | global. Created = file created by step 4 (checked after that step).

@@ -1,9 +1,9 @@
 {
   "comment": "What tools/android downloads from the GitHub release when it is not on this PC. The Android pack (made with tools/dev/build_android_pack.ps1): build_game.ps1, when <root>/_prepare/android-pack is missing or has an older version (a pack made here with the same or a newer version is kept). The app (tools/android/build_apk.ps1, _android/tsukihime.apk): android_port.ps1 -InstallApp, when _android/tsukihime.apk is missing; apk_version is its versionName (build_apk.ps1 -Version). Empty url: nothing published yet.",
-  "version": "1.2.8",
-  "url": "https://github.com/Broomstick-Girl-Magical-Amber/tsukire-pc-port/releases/download/1.2.8/tsukire-android-pack-v1.2.8.zip",
-  "sha256": "6ef748c9ca651f35ff730c0828e78b9b5413a4ce6a42b6871ddc325748c88408",
-  "apk_version": "1.2.8",
-  "apk_url": "https://github.com/Broomstick-Girl-Magical-Amber/tsukire-pc-port/releases/download/1.2.8/tsukihime.apk",
-  "apk_sha256": "bf25ee36c41551e0141774aa9c85c0ee9fb064658b0f39c3a447ffc9c407ef21"
+  "version": "1.3.0",
+  "url": "https://github.com/Broomstick-Girl-Magical-Amber/tsukire-pc-port/releases/download/1.3.0/tsukire-android-pack-v1.3.0.zip",
+  "sha256": "ba19b90537ec1a876ba0bccbf8fe5b02e981aa9a52be5ff3c3a5c3c423eb656c",
+  "apk_version": "1.3.0",
+  "apk_url": "https://github.com/Broomstick-Girl-Magical-Amber/tsukire-pc-port/releases/download/1.3.0/tsukihime.apk",
+  "apk_sha256": "9577e42e50ca6ea31b8bf2aed59e64af20ac5a4a2524c58a006106194a5161ff"
 }

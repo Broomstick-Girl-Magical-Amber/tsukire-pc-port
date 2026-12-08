@@ -25,6 +25,7 @@ param(
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'android_common.ps1')
+. (Join-Path (Split-Path -Parent $PSScriptRoot) 'internal\recipe.ps1')   # AP_RECIPE: tools\internal\recipe.json
 
 # A path as Ninja wants it in a build line: forward slashes, and $ before spaces, colons and dollars.
 function NinjaPath([string]$p) { return (($p -replace '\\', '/') -replace '([ :$])', '$$$1') }
@@ -145,23 +146,21 @@ try {
     New-Item -ItemType Directory -Path $build -Force | Out-Null
     $target = "--target=$($pj.target)"
     # the same options as the framework's CMakeLists for the recompiled code on Android (and the NDK's defaults that matter)
-    $cflags = @($target, "--sysroot=$(Quoted $sysroot)", '-std=gnu++20', '-O2', '-DNDEBUG', '-DANDROID', '-fPIC',
-                '-fvisibility=hidden', '-fno-semantic-interposition', '-march=armv8.2-a+crypto', '-fdata-sections',
-                '-ffunction-sections', '-funwind-tables', '-fstack-protector-strong', '-Wno-unused-label', '-Wno-unused-value',
-                '-Wno-parentheses-equality', '-Wno-unused-variable', '-Wno-unused-but-set-variable',
-                '-Wno-constant-logical-operand', '-Wno-unused-function', "-I$(Quoted (Under $Root 'framework\runtime\include'))")
-    $deps = @('avformat', 'avcodec', 'swscale', 'swresample', 'avutil', 'opus', 'jpeg', 'png16', 'z') | ForEach-Object { Quoted (Under $packDir "deps\lib\lib$_.a") }
+    # AP_RECIPE (apply_recipe.py): the options and the libraries come from tools\internal\recipe.json ("android"), the
+    # recipe the phone builds the game with too; the paths are made here.
+    $recipeAndroid = (RecipeRead).android
+    $cflags = @($target, "--sysroot=$(Quoted $sysroot)") + @($recipeAndroid.compile_flags) +
+              @("-I$(Quoted (Under $Root 'framework\runtime\include'))")
+    $deps = @($recipeAndroid.deps) | ForEach-Object { Quoted (Under $packDir "deps\lib\lib$_.a") }
     $builtins = Quoted $builtinsFile
     # explicit link (no driver defaults): crt, the whole runtime (its HLE and hooks register themselves), the recompiled
     # code, the libraries, libc++ (static), the unwinder and the compiler's helpers, then the system libraries
-    $lflags = @($target, "--sysroot=$(Quoted $sysroot)", '-fuse-ld=lld', '-nostdlib', '-shared', "-Wl,-soname,lib$game.so",
-                '-Wl,--build-id=sha1', '-Wl,-z,max-page-size=16384', '-Wl,-z,noexecstack', '-Wl,-z,relro', '-Wl,-z,now',
-                '-Wl,--no-undefined', '-Wl,--strip-all', '-Wl,--exclude-libs,libunwind.a',
-                '-u', 'ANativeActivity_onCreate', "-L$(Quoted $libApi)", "-L$(Quoted $libArch)")
+    $lflags = @($target, "--sysroot=$(Quoted $sysroot)", '-fuse-ld=lld', '-nostdlib', '-shared', "-Wl,-soname,lib$game.so") +
+              @($recipeAndroid.link_flags) + @("-L$(Quoted $libApi)", "-L$(Quoted $libArch)")   # AP_RECIPE
     $libsBefore = @((Quoted (Join-Path $libApi 'crtbegin_so.o')), '-Wl,--whole-archive', (Quoted $runtime), '-Wl,--no-whole-archive')
     $libsAfter = @($deps) + @((Quoted (Join-Path $libArch 'libc++_static.a')), (Quoted (Join-Path $libArch 'libc++abi.a')),
-                              (Quoted $unwind), $builtins, '-lmediandk', '-landroid', '-llog', '-laaudio', '-lm', '-ldl', '-lc',
-                              $builtins, (Quoted (Join-Path $libApi 'crtend_so.o')))
+                              (Quoted $unwind), $builtins) + @(@($recipeAndroid.system_libs) | ForEach-Object { "-l$_" }) +   # AP_RECIPE
+                 @($builtins, (Quoted (Join-Path $libApi 'crtend_so.o')))
 
     $nl = "`n"
     $n = New-Object Text.StringBuilder
@@ -181,7 +180,7 @@ try {
         }
     }
     # the pack's libraries are inputs too: a new pack (another runtime) links again even when no object changed
-    $packInputs = @($runtime, (Join-Path $packDir 'pack.json')) + @('avformat', 'avcodec', 'swscale', 'swresample', 'avutil', 'opus', 'jpeg', 'png16', 'z' | ForEach-Object { Under $packDir "deps\lib\lib$_.a" })
+    $packInputs = @($runtime, (Join-Path $packDir 'pack.json')) + @(@($recipeAndroid.deps) | ForEach-Object { Under $packDir "deps\lib\lib$_.a" })   # AP_RECIPE
     [void]$n.Append("build lib$game.so: link $($objs -join ' ') | $(($packInputs | ForEach-Object { NinjaPath $_ }) -join ' ')$nl")
     [void]$n.Append("default lib$game.so$nl")
     $ninjaFile = Join-Path $build 'build.ninja'

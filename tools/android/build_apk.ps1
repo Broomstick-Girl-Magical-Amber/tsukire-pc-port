@@ -14,6 +14,11 @@
 #   .\tools\android\build_apk.ps1 -Edition japan -Clean      # configures the native build from zero
 #   Linux: bash tools/android/build_apk.sh -Edition global
 #
+# AP_ANDROID_RECOMP_KIT (apply_android_recomp_kit.py): -Kit also puts in the APK the recompilation kit (tools\dev\
+# build_android_kit.ps1 -> _prepare\android-kit, or -KitDir), the Android pack without debug information
+# (_prepare\android-pack), the recompilation's scripts and the phone's check (android\recomp): the app can then check
+# and, later, recompile the game on the phone (tools\android\android_kit.ps1). Nothing of the game; a much bigger APK.
+#   .\tools\android\build_apk.ps1 -Kit
 # Needs the Android SDK with an NDK (r27+), build-tools and a platform of API 30+ (Android Studio: SDK Manager) and a JDK
 # (Android Studio brings one). For -Edition also: the game recompiled on this PC for that edition (data\<edition>\gen),
 # the Android libraries (tools\android\android_deps.ps1 -> _prepare\android-deps), CMake 3.25+ and Ninja, and recent
@@ -25,17 +30,22 @@ param(
     [string]$Root,
     [string]$Sdk,
     [string]$Ndk,
-    [string]$Version = '0.2.0'
+    [string]$Version = '0.2.0',
+    [switch]$Kit,        # AP_ANDROID_RECOMP_KIT: the recompilation kit inside the APK
+    [string]$KitDir      # the kit's folder (default <root>\_prepare\android-kit)
 )
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'android_common.ps1')
+. (Join-Path $PSScriptRoot 'android_kit.ps1')   # AP_ANDROID_RECOMP_KIT
 
 try {
     $Root = FindRoot $Root
     $fw = Under $Root 'framework'
     $out = Under $Root '_android\apk'
     $apkFinal = Under $Root '_android\tsukihime.apk'
+    # AP_ANDROID_RECOMP_APK: with the kit, its own name (both APKs are published; the same app, one over the other)
+    if ($Kit) { $apkFinal = Under $Root '_android\tsukihime_recomp.apk' }
 
     Step 'Tsukihime for Android'
     $sdkDir = FindSdk $Sdk
@@ -108,6 +118,11 @@ try {
         '-Wl,-z,max-page-size=16384', '-Wl,-soname,libtsuki_boot.so', '-o', $boot, (Under $Root 'android\boot\boot.c'),
         '-landroid', '-llog', '-ldl') 'clang (libtsuki_boot.so)'
     RunNative (Under $llvm "llvm-strip$Exe") @('--strip-unneeded', $boot) 'llvm-strip (boot)'
+    $kitPrep = $null
+    if ($Kit -or $KitDir) {   # AP_ANDROID_RECOMP_KIT
+        Step 'recompilation kit (tools for the phone; nothing of the game)'
+        $kitPrep = KitPrepare $Root $KitDir $llvm $Version
+    }
 
     # manifest from the template
     $tpl = Get-Content -LiteralPath (Under $Root 'android\AndroidManifest.xml.in') -Raw
@@ -159,6 +174,12 @@ try {
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $boot, 'lib/arm64-v8a/libtsuki_boot.so', 'Optimal')
     } finally { $zip.Dispose() }
 
+    if ($kitPrep) {   # AP_ANDROID_RECOMP_KIT: the same APK plus the kit (a new archive: hundreds of MB)
+        $withKit = Under $out 'base_kit.apk'
+        Info 'adding the recompilation kit to the APK (a few minutes)'
+        KitApk $base $withKit $kitPrep
+        $base = $withKit
+    }
     $aligned = Under $out 'aligned.apk'
     RunNative (Under $bt "zipalign$Exe") @('-f', '-p', '4', $base, $aligned) 'zipalign'
 
@@ -175,6 +196,7 @@ try {
                                              '--out', $apkFinal, $aligned) 'apksigner'
     $kb = [math]::Round((Get-Item -LiteralPath $apkFinal).Length / 1KB)
     Info "APK: $apkFinal ($kb KB, package $AndroidPackage)"
+    if ($kitPrep) { Info "with the recompilation kit: $($kitPrep.Summary)" }   # AP_ANDROID_RECOMP_KIT
 
     if ($Install) {
         Step 'install (adb)'

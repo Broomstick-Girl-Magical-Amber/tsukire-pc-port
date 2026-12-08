@@ -68,6 +68,8 @@ public class Home extends Activity {
 
     TextView title, status;
     Button play, pickFolder, pickDump, access, log, cancel, switchEdition;
+    Button send;  // AP_ANDROID_HOME_TIDY: shares nx.log (with "Show nx.log")
+    Button recompRun;  // AP_ANDROID_PHONE_RECOMP: opens RecompRun (only with the recompilation kit in the APK)
     ScrollView statusView, logView;
     TextView logText;
 
@@ -88,7 +90,10 @@ public class Home extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (status != null && mode == Mode.HOME) refresh();  // back from the permission page or the file picker
+        if (status != null && mode == Mode.HOME) {
+            edition = prefs().getString("edition", edition);  // AP_ANDROID_EDITION_PICK: RecompService saves the edition it made
+            refresh();  // back from the permission page or the file picker
+        }
     }
 
     @Override
@@ -99,6 +104,13 @@ public class Home extends Activity {
             return;
         }
         super.onBackPressed();
+    }
+
+    // AP_ANDROID_ROTATE (apply_android_rotate.py): the phone turned (the manifest's configChanges: no restart).
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        AutoRotate.changed(this);
     }
 
     // ---- texts ------------------------------------------------------------------------------------------------------
@@ -361,6 +373,7 @@ public class Home extends Activity {
     // Checks everything and shows it; returns the dump to use (null: cannot play).
     File refresh() {
         title.setText("Tsukihime -A piece of blue glass moon-\n" + editionName());
+        title.setText(Style.heading("Tsukihime", "A piece of blue glass moon", editionName()));  // AP_ANDROID_STYLE
         if (mode == Mode.LOG) return null;
         access.setVisibility(hasAccess() ? View.GONE : View.VISIBLE);
         play.setEnabled(false);
@@ -376,10 +389,16 @@ public class Home extends Activity {
         }
         String f = folder();
         if (f == null || !new File(f).isDirectory()) {
-            say(t("Elige la carpeta del port: la que copiaste del PC, con data/" + dataSub().substring(5) + " adentro.\n"
-                + "(tools/android/phone_data.ps1 la prepara en el PC.)",
-                  "Choose the port folder: the one copied from the PC, with data/" + dataSub().substring(5) + " inside.\n"
-                + "(tools/android/phone_data.ps1 makes it on the PC.)"), true);
+            if (RecompKit.inApk(this))  // AP_ANDROID_HOME_TIDY: the game can be made here
+                say(t("Elige la carpeta del port, una con tu dump .xci/.nsp y prod.keys adentro, para recompilar el juego "  // AP_ANDROID_TEXTS
+                    + "en el tel\u00e9fono, o la que copiaste del PC con data/" + dataSub().substring(5) + ".",
+                      "Choose the port folder, one with your .xci/.nsp dump and prod.keys inside, to recompile the game "
+                    + "on the phone, or the one copied from the PC with data/" + dataSub().substring(5) + "."), true);
+            else
+            say(t("Elige la carpeta del port, la que copiaste del PC con data/" + dataSub().substring(5) + " adentro.\n"
+                + "La prepara en el PC tools/android/phone_data.ps1.",  // AP_ANDROID_TEXTS
+                  "Choose the port folder, the one copied from the PC with data/" + dataSub().substring(5) + " inside.\n"
+                + "tools/android/phone_data.ps1 makes it on the PC."), true);
             return null;
         }
         boolean jp = hasEdition(f, "japan"), gl = hasEdition(f, "global");
@@ -392,7 +411,7 @@ public class Home extends Activity {
         File bootError = new File(getFilesDir(), "boot_error.txt");
         if (bootError.isFile()) {
             try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(bootError), StandardCharsets.UTF_8))) {
-                s.append(t("El juego no pudo iniciar la \u00faltima vez:\n", "The game could not start last time:\n")).append(br.readLine()).append("\n\n");
+                s.append(t("El juego no pudo iniciar la \u00faltima vez.\n", "The game could not start last time.\n")).append(br.readLine()).append("\n\n");
             } catch (Exception e) {
                 // unreadable: nothing to show
             }
@@ -402,7 +421,7 @@ public class Home extends Activity {
         int vk = vulkanVersion();
         if (failure != null) {
             vulkanProblem = true;
-            s.append(t("La \u00faltima vez el juego se cerr\u00f3 porque la GPU no sirve:\n  ", "Last time the game stopped because the GPU cannot be used:\n  "))
+            s.append(t("La \u00faltima vez el juego se cerr\u00f3 porque la GPU no sirve.\n  ", "Last time the game stopped because the GPU cannot be used.\n  "))
              .append(failure).append("\n")
              .append(t("El port necesita Vulkan 1.1. Si el tel\u00e9fono no lo tiene, solo una actualizaci\u00f3n del sistema "
                      + "con un driver de GPU m\u00e1s nuevo lo arregla.\n\n",
@@ -412,10 +431,10 @@ public class Home extends Activity {
             vulkanProblem = true;
             s.append(vk == 0 ? t("Este tel\u00e9fono no declara Vulkan", "This phone declares no Vulkan")
                              : t("Este tel\u00e9fono declara Vulkan ", "This phone declares Vulkan ") + versionText(vk))
-             .append(t(" y el juego necesita Vulkan 1.1: lo m\u00e1s probable es que se cierre al iniciar.\n\n",
-                       " and the game needs Vulkan 1.1: it will most likely stop when it starts.\n\n"));
+             .append(t(" y el juego necesita Vulkan 1.1, as\u00ed que lo m\u00e1s probable es que se cierre al iniciar.\n\n",
+                       " and the game needs Vulkan 1.1, so it will most likely stop when it starts.\n\n"));
         }
-        s.append(t("Carpeta: ", "Folder: ")).append(f).append("\n\n");
+        s.append(t("Carpeta del port ", "Port folder ")).append(f).append("\n\n");  // AP_ANDROID_TEXTS
         boolean main = new File(root, "analysis/main.bin").isFile(), sdk = new File(root, "analysis/sdk.bin").isFile();
         boolean spirv = new File(root, "spirv/results.tsv").isFile(), font = new File(root, "fonts/shared_0.ttf").isFile();
         File table = new File(root, "romfs_source.bin");
@@ -423,14 +442,19 @@ public class Home extends Activity {
         File libSrc = libSource(f);
         boolean lib = libSrc.isFile() || libInstalled().isFile();
         boolean data = main && sdk && spirv && font && src != null && lib;
-        s.append(check(lib, t("c\u00f3digo del juego (android/" + libName() + ")", "game code (android/" + libName() + ")")));
-        s.append(check(main && sdk, t("m\u00f3dulos del juego (analysis)", "game modules (analysis)")));
-        s.append(check(src != null, t("tabla del RomFS (romfs_source.bin)", "RomFS table (romfs_source.bin)")));
-        s.append(check(spirv, t("shaders (spirv)", "shaders (spirv)")));
-        s.append(check(font, t("fuente (fonts/shared_0.ttf)", "font (fonts/shared_0.ttf)")));
-        s.append(check(new File(root, "hud/manifest.txt").isFile(), t("iconos del HUD (opcional)", "HUD icons (optional)")));
+        s.append(check(lib, t("c\u00f3digo del juego en android/" + libName(), "game code in android/" + libName())));
+        s.append(check(main && sdk, t("m\u00f3dulos del juego en analysis", "game modules in analysis")));
+        s.append(check(src != null, t("tabla del RomFS en romfs_source.bin", "RomFS table in romfs_source.bin")));
+        s.append(check(spirv, t("shaders en spirv", "shaders in spirv")));
+        s.append(check(font, t("fuente en fonts/shared_0.ttf", "font in fonts/shared_0.ttf")));
+        s.append(check(new File(root, "hud/manifest.txt").isFile(), t("iconos del HUD, opcional", "HUD icons, optional")));
+        if (RecompService.outdated(this, libSrc))  // AP_ANDROID_LIB_CHECK: recompiled with an older version of the port
+            s.append(t("\nHay una versi\u00f3n nueva del port. Toca \"Recompilar en el tel\u00e9fono\" para actualizar el "
+                     + "c\u00f3digo del juego. Mientras, puedes jugar con el anterior.\n",
+                       "\nThere is a new version of the port. Tap \"Recompile on the phone\" to update the game code. "
+                     + "Meanwhile, you can play with the old one.\n"));
         if (src != null && src.programId != programId()) {
-            s.append(t("\nLa tabla (romfs_source.bin) es de otra edici\u00f3n, no de la ", "\nThe table (romfs_source.bin) is from another edition, not the ")
+            s.append(t("\nLa tabla romfs_source.bin es de otra edici\u00f3n, no de la ", "\nThe table romfs_source.bin is from another edition, not the ")
                      + editionName() + ".\n");
             data = false;
         }
@@ -440,33 +464,76 @@ public class Home extends Activity {
             String chosen = chosenDump();
             if (chosen != null && isTheDump(new File(chosen), src)) dump = new File(chosen);
             if (dump == null) dump = dumpInFolder(new File(f), src);
-            s.append("\n").append(t("Dump: ", "Dump: "));
-            if (dump != null) s.append(dump.getPath()).append(String.format(Locale.ROOT, " (%.1f GB)\n", dump.length() / 1e9));
-            else s.append(t("no est\u00e1 (" + src.hint + "): ponlo en la carpeta o elige uno con \"Elegir dump\".\n",
-                            "not found (" + src.hint + "): put it in the folder or choose one with \"Choose dump\".\n"));
+            s.append("\n").append(t("Dump ", "Dump "));  // AP_ANDROID_TEXTS
+            if (dump != null) s.append(dump.getPath()).append(String.format(Locale.ROOT, ", %.1f GB\n", dump.length() / 1e9));
+            else s.append(t("no est\u00e1, era " + src.hint + ". Ponlo en la carpeta o elige uno con \"Elegir dump\".\n",
+                            "not found, it was " + src.hint + ". Put it in the folder or choose one with \"Choose dump\".\n"));
+        }
+        if (src == null) {  // AP_ANDROID_DUMP_NOTICE: not recompiled yet, a dump can be chosen anyway
+            pickDump.setEnabled(true);
+            String chosen = chosenDump();
+            if (chosen != null && new File(chosen).isFile())
+                s.append("\n").append(t("Dump elegido ", "Chosen dump ")).append(chosen)
+                 .append(String.format(Locale.ROOT, ", %.1f GB\n", new File(chosen).length() / 1e9));
         }
         File saves = new File(root, "user/save");
         String[] savesList = saves.list();
-        s.append(t("Partidas: ", "Saves: ")).append(savesList == null || savesList.length == 0
-                ? t("ninguna todav\u00eda", "none yet") : t("s\u00ed (user/save)", "yes (user/save)")).append("\n");
+        s.append(savesList == null || savesList.length == 0  // AP_ANDROID_TEXTS
+                ? t("Todav\u00eda no hay partidas guardadas", "No saves yet") : t("Partidas guardadas en user/save", "Saves in user/save")).append("\n");
         File mods = new File(f, modsSub());
         int layers = 0;
         File[] kids = mods.listFiles();
         if (kids != null)
             for (File k : kids)
                 if (k.isDirectory() && !k.getName().startsWith("_") && !k.getName().startsWith(".")) layers++;
-        s.append(t("Mods activos: ", "Active mods: ")).append(layers).append(" (").append(modsSub()).append(")\n");
+        s.append(layers).append(t(" mods activos en ", " active mods in ")).append(modsSub()).append("\n");  // AP_ANDROID_TEXTS
         boolean ready = data && dump != null;
-        if (!data) s.append(t("\nFaltan datos: vuelve a copiar la carpeta desde el PC (tools/android/phone_data.ps1).",
-                              "\nData missing: copy the folder from the PC again (tools/android/phone_data.ps1)."));
-        say(s.toString(), !ready || vulkanProblem);
+        if (!data && RecompKit.inApk(this))  // AP_ANDROID_HOME_TIDY
+            s.append(t("\nFaltan datos. Toca \"Recompilar en el tel\u00e9fono\" con tu dump y prod.keys en la carpeta, "
+                     + "o copia la carpeta desde el PC con tools/android/phone_data.ps1.",
+                       "\nData missing. Tap \"Recompile on the phone\" with your dump and prod.keys in the folder, "
+                     + "or copy the folder from the PC with tools/android/phone_data.ps1."));
+        else if (!data) s.append(t("\nFaltan datos. Vuelve a copiar la carpeta desde el PC con tools/android/phone_data.ps1.",
+                              "\nData missing. Copy the folder from the PC again with tools/android/phone_data.ps1."));
+        say(shortState(f, bootError.isFile(), vulkanProblem, failure != null, data, src, libSrc, dump, layers, ready),  // AP_ANDROID_STYLE
+            !ready || vulkanProblem);
         play.setEnabled(ready && !installing);
         return ready ? dump : null;
     }
 
+    // AP_ANDROID_STYLE (apply_android_style.py): the state in a few lines, only what is needed.
+    String shortState(String f, boolean bootFailed, boolean vulkanProblem, boolean gpuFailed, boolean data, Source src,
+                      File libSrc, File dump, int layers, boolean ready) {
+        StringBuilder s = new StringBuilder();
+        if (bootFailed) s.append(t("El juego no pudo iniciar la \u00faltima vez", "The game could not start last time")).append("\n");
+        if (vulkanProblem)
+            s.append(gpuFailed ? t("La GPU de este tel\u00e9fono no sirve, el juego necesita Vulkan 1.1", "This phone's GPU cannot be used, the game needs Vulkan 1.1")
+                               : t("Este tel\u00e9fono no declara Vulkan 1.1, puede cerrarse al iniciar", "This phone declares no Vulkan 1.1, it may stop when it starts"))
+             .append("\n");
+        if (s.length() > 0) s.append("\n");
+        boolean otherEdition = src != null && src.programId != programId();
+        if (ready) s.append(t("Listo para jugar", "Ready to play"));
+        else if (otherEdition) s.append(t("Los datos son de otra edici\u00f3n, hay que recompilar", "The data is of another edition, it has to be recompiled"));
+        else if (!data) s.append(RecompKit.inApk(this) ? t("Falta recompilar el juego", "The game has to be recompiled")
+                                                        : t("Faltan datos, c\u00f3pialos desde el PC", "Data missing, copy it from the PC"));
+        else s.append(t("Falta el dump, el\u00edgelo", "The dump is missing, choose it"));
+        s.append("\n");
+        if (data && RecompService.outdated(this, libSrc))
+            s.append(t("Hay una versi\u00f3n nueva, recompila para actualizar", "There is a new version, recompile to update")).append("\n");
+        File d = dump;
+        if (d == null && chosenDump() != null && new File(chosenDump()).isFile()) d = new File(chosenDump());
+        s.append("\n").append(t("Dump  ", "Dump  "))
+         .append(d != null ? d.getName() + String.format(Locale.ROOT, "  %.1f GB", d.length() / 1e9)
+                           : src != null ? src.hint + t("  no encontrado", "  not found") : t("sin elegir", "not chosen"));
+        s.append("\n").append(t("Carpeta  ", "Folder  ")).append(new File(f).getName());
+        if (layers > 0) s.append("\n").append(t("Mods activos  ", "Active mods  ")).append(layers);
+        return s.toString();
+    }
+
     void say(String text, boolean warn) {
         status.setText(text);
-        status.setTextColor(warn ? Color.rgb(255, 170, 120) : Color.WHITE);
+        status.setTextColor(warn ? Style.WARN : Style.TEXT);  // AP_ANDROID_STYLE
+        title.setText(Style.heading("Tsukihime", "A piece of blue glass moon", editionName()));
     }
 
     // ---- actions ----------------------------------------------------------------------------------------------------
@@ -490,7 +557,7 @@ public class Home extends Activity {
         // from there), off the UI thread. Read-only once copied.
         installing = true;
         play.setEnabled(false);
-        say(t("Instalando el c\u00f3digo del juego (", "Installing the game code (") + (src.length() >> 20) + " MB)...", false);
+        say(t("Instalando el c\u00f3digo del juego, ", "Installing the game code, ") + (src.length() >> 20) + " MB...", false);
         new Thread(new Runnable() { public void run() {
             String error = null;
             File tmp = new File(dst.getPath() + ".tmp");
@@ -513,7 +580,7 @@ public class Home extends Activity {
                 installing = false;
                 if (err != null) {
                     refresh();
-                    say(t("No se pudo instalar el c\u00f3digo del juego: ", "Could not install the game code: ") + err, true);
+                    say(t("No se pudo instalar el c\u00f3digo del juego. ", "Could not install the game code. ") + err, true);
                 } else {
                     launch(root, dump, dst);
                 }
@@ -555,7 +622,7 @@ public class Home extends Activity {
             new File(getFilesDir(), "boot_error.txt").delete();
             prefs().edit().putString("edition", edition).apply();
         } catch (Exception e) {
-            say(t("No se pudo guardar la elecci\u00f3n: ", "Could not save the choice: ") + e, true);
+            say(t("No se pudo guardar la elecci\u00f3n. ", "Could not save the choice. ") + e, true);
             return;
         }
         Intent i = new Intent();
@@ -568,6 +635,123 @@ public class Home extends Activity {
         try (FileOutputStream o = new FileOutputStream(f)) {
             o.write(text.getBytes(StandardCharsets.UTF_8));
         }
+    }
+
+    // AP_ANDROID_HOME_TIDY: nx.log to the app the player picks. A copy (the game may still be writing it) in
+    // <cache>/share, given through LogProvider.
+    void sendLog() {
+        String f = folder();
+        if (f == null) return;
+        File nx = new File(dataRoot(f), "nx.log");
+        try {
+            File out = new File(LogProvider.dir(this), "nx.log");
+            out.getParentFile().mkdirs();
+            try (FileInputStream in = new FileInputStream(nx); FileOutputStream o = new FileOutputStream(out)) {
+                byte[] buf = new byte[1 << 16];
+                for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
+            }
+            Uri u = LogProvider.uri(this, "nx.log");
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_STREAM, u);
+            i.putExtra(Intent.EXTRA_SUBJECT, "nx.log");
+            i.setClipData(android.content.ClipData.newRawUri("nx.log", u));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(i, t("Enviar nx.log", "Send nx.log")));
+        } catch (Exception e) {
+            logText.append("\n\n" + t("No se pudo enviar. ", "Could not send. ") + e);
+        }
+    }
+
+    // AP_ANDROID_DUMP_NOTICE (apply_android_dump_notice.py): a dump that is not the one of the edition shown. The dump
+    // of the other edition, already in the folder: switch to it. Anything else: keep it as the chosen dump and say that
+    // it has to be recompiled, with its edition when the .nsp's ticket tells it. Never sends to the recompilation.
+    boolean keepOtherDump(String f, String path) {
+        String other = edition.equals("global") ? "japan" : "global";
+        Source os = readSource(new File(new File(f, other.equals("global") ? "data/tsuki_global" : "data/tsuki"), "romfs_source.bin"));
+        if (os != null && isTheDump(new File(path), os)) {
+            edition = other;
+            prefs().edit().putString("edition", edition).putString("dump", path).apply();
+            refresh();
+            return true;
+        }
+        String ed = dumpEdition(new File(path));
+        prefs().edit().putString("dump", path).apply();
+        refresh();
+        String name = ed == null ? null : ed.equals("global") ? t("global", "global") : t("japonesa", "Japanese");
+        String how = RecompKit.inApk(this)
+            ? t("Para usarlo, toca \"Recompilar en el tel\u00e9fono\".", "To use it, tap \"Recompile on the phone\".")
+            : t("Para usarlo, recomp\u00edlalo en el PC y vuelve a copiar la carpeta.", "To use it, recompile it on the PC and copy the folder again.");
+        String msg;
+        if (ed != null && ed.equals(edition) && new File(dataRoot(f), "romfs_source.bin").isFile())
+            msg = t("Dump elegido. Es de la edici\u00f3n " + name + ", pero no es el que se us\u00f3 al recompilarla. ",
+                    "Dump chosen. It is of the " + name + " edition, but not the one it was recompiled from. ") + how;
+        else if (ed != null)
+            msg = t("Dump elegido. Es de la edici\u00f3n " + name + ", que todav\u00eda no est\u00e1 recompilada. ",
+                    "Dump chosen. It is of the " + name + " edition, which is not recompiled yet. ") + how;
+        else
+            msg = t("Dump elegido. No es el de ninguna edici\u00f3n ya recompilada, as\u00ed que hay que recompilar. ",
+                    "Dump chosen. It is not the one of any edition recompiled yet, so it has to be recompiled. ") + how;
+        say(msg + "\n\n" + status.getText(), true);
+        return true;
+    }
+
+    // The edition of a dump without keys: an .nsp names its title in its ticket ("<title id 16 hex>....tik" in the
+    // PFS0's file list). null for an .xci, an .nsp without a ticket, or another title.
+    static String dumpEdition(File f) {
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            byte[] h = new byte[16];
+            r.readFully(h);
+            if (h[0] != 'P' || h[1] != 'F' || h[2] != 'S' || h[3] != '0') return null;
+            int n = (int) le(h, 4, 4), strs = (int) le(h, 8, 4);
+            if (n < 0 || n > 4096 || strs < 0 || strs > (1 << 20)) return null;
+            r.seek(16 + 24L * n);
+            byte[] names = new byte[strs];
+            r.readFully(names);
+            for (String name : new String(names, StandardCharsets.US_ASCII).split("\0")) {
+                if (!name.toLowerCase(Locale.ROOT).endsWith(".tik") || name.length() < 20) continue;
+                long base;
+                try {
+                    base = Long.parseUnsignedLong(name.substring(0, 16), 16) & ~0xFFFL;
+                } catch (NumberFormatException e) {
+                    continue;
+                }
+                if (base == 0x010057A01E4D4000L) return "global";
+                if (base == 0x01001DC01486A000L) return "japan";
+            }
+        } catch (Exception e) {
+            // unreadable: cannot be told
+        }
+        return null;
+    }
+
+    // A file picked through Downloads, Recent or another root whose document id is not a path: MediaStore knows the
+    // path (msf:N and document:N are MediaStore ids); else the name in the Download folder. null if neither.
+    static android.content.ContentResolver resolver;
+
+    static String mediaPath(Uri uri, String id) {
+        if (resolver == null || id == null) return null;
+        try {
+            long n = Long.parseLong(id.substring(id.indexOf(':') + 1));
+            try (android.database.Cursor c = resolver.query(android.provider.MediaStore.Files.getContentUri("external"),
+                     new String[] {"_data"}, "_id=?", new String[] {Long.toString(n)}, null)) {
+                if (c != null && c.moveToFirst()) {
+                    String p = c.getString(0);
+                    if (p != null && new File(p).isFile()) return p;
+                }
+            }
+        } catch (Exception e) {
+            // not a MediaStore id
+        }
+        try (android.database.Cursor c = resolver.query(uri, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) {
+                File f = new File(new File(android.os.Environment.getExternalStorageDirectory(), "Download"), c.getString(0));
+                if (f.isFile()) return f.getPath();
+            }
+        } catch (Exception e) {
+            // no name
+        }
+        return null;
     }
 
     void askAccess() {
@@ -588,7 +772,7 @@ public class Home extends Activity {
             byte[] b = new byte[(int) (len - from)];
             r.seek(from);
             r.readFully(b);
-            sb.append(nx.getPath()).append(from > 0 ? t(" (el final)\n\n", " (the end)\n\n") : "\n\n");
+            sb.append(nx.getPath()).append(from > 0 ? t(", el final\n\n", ", the end\n\n") : "\n\n");
             sb.append(new String(b, StandardCharsets.UTF_8));
         } catch (Exception e) {
             sb.append(e.toString());
@@ -615,6 +799,10 @@ public class Home extends Activity {
             String id = tree ? DocumentsContract.getTreeDocumentId(uri) : DocumentsContract.getDocumentId(uri);
             if (EXTERNAL_DOCS.equals(auth)) return idToPath(id);
             if (DOWNLOAD_DOCS.equals(auth) && id.startsWith("raw:")) return id.substring(4);  // Downloads, some phones
+            if (!tree) {  // AP_ANDROID_DUMP_NOTICE: Downloads (msf:N), Recent (document:N), ...: the path from MediaStore
+                String p = mediaPath(uri, id);
+                if (p != null) return p;
+            }
         } catch (Exception e) {
             // not a document of a storage provider
         }
@@ -634,7 +822,7 @@ public class Home extends Activity {
         try {
             startActivityForResult(i, REQ_FOLDER);
         } catch (Exception e) {
-            say(t("No se pudo abrir el selector de carpetas: ", "Could not open the folder picker: ") + e, true);
+            say(t("No se pudo abrir el selector de carpetas. ", "Could not open the folder picker. ") + e, true);
         }
     }
 
@@ -647,7 +835,7 @@ public class Home extends Activity {
         try {
             startActivityForResult(i, REQ_DUMP);
         } catch (Exception e) {
-            say(t("No se pudo abrir el selector de archivos: ", "Could not open the file picker: ") + e, true);
+            say(t("No se pudo abrir el selector de archivos. ", "Could not open the file picker. ") + e, true);
         }
     }
 
@@ -655,18 +843,19 @@ public class Home extends Activity {
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
         if (result != RESULT_OK || data == null || data.getData() == null) return;
+        resolver = getContentResolver();  // AP_ANDROID_DUMP_NOTICE: for mediaPath
         String path = uriToPath(data.getData(), req == REQ_FOLDER);
         if (path == null) {
-            say(t("Eso no es una carpeta del almacenamiento del tel\u00e9fono o de la tarjeta SD (el juego lee rutas normales).\n"
+            say(t("Eso no es una carpeta del almacenamiento del tel\u00e9fono o de la tarjeta SD. El juego lee rutas normales.\n"
                 + "En el selector, entra por \"Almacenamiento interno\" o por la tarjeta.",
-                  "That is not a folder of the phone's storage or of the SD card (the game reads plain paths).\n"
+                  "That is not a folder of the phone's storage or of the SD card. The game reads plain paths.\n"
                 + "In the picker, go in through \"Internal storage\" or the card."), true);
             return;
         }
         if (req == REQ_FOLDER) {
             if (!new File(path).isDirectory()) {
-                say(t("No se puede leer " + path + ": falta el permiso de acceso a todos los archivos.",
-                      "Cannot read " + path + ": all files access is missing."), true);
+                say(t("No se puede leer " + path + ", falta el permiso de acceso a todos los archivos.",
+                      "Cannot read " + path + ", all files access is missing."), true);
                 return;
             }
             prefs().edit().putString("folder", path).remove("dump").apply();
@@ -676,14 +865,51 @@ public class Home extends Activity {
         // a dump: it must be the one of romfs_source.bin
         String f = folder();
         Source src = f == null ? null : readSource(new File(dataRoot(f), "romfs_source.bin"));
+        if (f != null && isDumpName(path) && !isTheDump(new File(path), src) && keepOtherDump(f, path)) return;  // AP_ANDROID_DUMP_NOTICE
         if (!isDumpName(path) || !isTheDump(new File(path), src)) {
             refresh();
-            say(t("Ese archivo no es un dump (.xci o .nsp) del juego con el que se recompil\u00f3", "That file is not a dump (.xci or .nsp) of the game it was recompiled from")  // AP_ANY_CONTAINER
-                + (src != null ? " (" + src.hint + ")" : "") + ":\n" + path, true);
+            say(t("Ese archivo no es un dump .xci o .nsp del juego con el que se recompil\u00f3", "That file is not an .xci or .nsp dump of the game it was recompiled from")  // AP_ANY_CONTAINER
+                + (src != null ? ", " + src.hint : "") + ".\n" + path, true);  // AP_ANDROID_TEXTS
             return;
         }
         prefs().edit().putString("dump", path).apply();
         refresh();
+    }
+
+    // AP_ANDROID_EDITION_PICK (apply_android_edition_pick.py): "Elegir dump" with a dump that is not of the edition
+    // shown. True when it was handled: the other edition is in the folder and this is its dump (switch to it), or the
+    // recompilation kit can make it (offer that). False: the usual answer (not a dump of the game).
+    boolean otherEditionDump(String f, final String path) {
+        final String other = edition.equals("global") ? "japan" : "global";
+        File otherData = new File(f, other.equals("global") ? "data/tsuki_global" : "data/tsuki");
+        Source os = readSource(new File(otherData, "romfs_source.bin"));
+        if (os != null) {
+            if (!isTheDump(new File(path), os)) return false;
+            edition = other;
+            prefs().edit().putString("edition", edition).putString("dump", path).apply();
+            refresh();
+            return true;
+        }
+        if (!RecompKit.inApk(this)) return false;
+        final String name = other.equals("global") ? t("global", "global") : t("japonesa", "Japanese");
+        new AlertDialog.Builder(this)
+            .setTitle(t("\u00bfDump de la edici\u00f3n " + name + "?", "A dump of the " + name + " edition?"))
+            .setMessage(t("Ese dump no es de la edici\u00f3n que est\u00e1s usando. Si es de la edici\u00f3n " + name
+                        + ", se puede recompilar en el tel\u00e9fono. Despu\u00e9s podr\u00e1s cambiar entre las dos "
+                        + "ediciones desde el inicio.\n\n" + path,
+                          "That dump is not of the edition in use. If it is of the " + name + " edition, it can be "
+                        + "recompiled on the phone. Then you can switch between both editions from the home screen.\n\n" + path))
+            .setNegativeButton(t("Volver", "Back"), null)
+            .setPositiveButton(t("Recompilar esa edici\u00f3n", "Recompile that edition"), new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int which) {
+                    Intent i = new Intent(Home.this, RecompRun.class);
+                    i.putExtra(RecompRun.EXTRA_EDITION, other);
+                    i.putExtra(RecompRun.EXTRA_DUMP, path);
+                    startActivity(i);
+                }
+            })
+            .show();
+        return true;
     }
 
     // ---- views ------------------------------------------------------------------------------------------------------
@@ -693,8 +919,10 @@ public class Home extends Activity {
         boolean home = m == Mode.HOME;
         statusView.setVisibility(home ? View.VISIBLE : View.GONE);
         logView.setVisibility(home ? View.GONE : View.VISIBLE);
+        recompRun.setVisibility(home && RecompKit.inApk(this) ? View.VISIBLE : View.GONE);  // AP_ANDROID_PHONE_RECOMP
         cancel.setVisibility(home ? View.GONE : View.VISIBLE);
         for (Button b : new Button[] {play, pickFolder, pickDump, log}) b.setVisibility(home ? View.VISIBLE : View.GONE);
+        send.setVisibility(home ? View.GONE : View.VISIBLE);  // AP_ANDROID_HOME_TIDY
         if (!home) {
             access.setVisibility(View.GONE);
             switchEdition.setVisibility(View.GONE);
@@ -705,18 +933,18 @@ public class Home extends Activity {
     void buildViews() {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(Color.rgb(16, 20, 34));
+        page.setBackground(Style.background());  // AP_ANDROID_STYLE
         page.setPadding(dp(20), dp(28), dp(20), dp(16));
 
         title = text("", 20, Color.WHITE);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(0, 0, 0, dp(12));
+        Style.title(title);  // AP_ANDROID_STYLE
         page.addView(title);
 
         play = button(t("Jugar", "Play"), new View.OnClickListener() { public void onClick(View v) { start(); } });
         access = button(t("Dar permiso", "Grant access"), new View.OnClickListener() { public void onClick(View v) { askAccess(); } });
         pickFolder = button(t("Elegir carpeta del port", "Choose port folder"), new View.OnClickListener() { public void onClick(View v) { pickFolderSaf(); } });
-        pickDump = button(t("Elegir dump (.xci / .nsp)", "Choose dump (.xci / .nsp)"), new View.OnClickListener() { public void onClick(View v) { pickDumpSaf(); } });
+        pickDump = button(t("Elegir dump .xci o .nsp", "Choose .xci or .nsp dump"), new View.OnClickListener() { public void onClick(View v) { pickDumpSaf(); } });
         log = button(t("Ver nx.log", "Show nx.log"), new View.OnClickListener() { public void onClick(View v) { showLog(); } });
         cancel = button(t("Volver", "Back"), new View.OnClickListener() { public void onClick(View v) { setMode(Mode.HOME); refresh(); } });
         switchEdition = button(t("Cambiar de edici\u00f3n", "Switch edition"), new View.OnClickListener() { public void onClick(View v) {
@@ -725,23 +953,31 @@ public class Home extends Activity {
             refresh();
         } });
         switchEdition.setVisibility(View.GONE);
-        for (Button b : new Button[] {play, access, pickFolder, switchEdition, pickDump, log, cancel}) page.addView(b);
+        // AP_ANDROID_HOME_TIDY (apply_android_home_tidy.py): with the log, a button to send it.
+        send = button(t("Enviar", "Send"), new View.OnClickListener() { public void onClick(View v) { sendLog(); } });
+        for (Button b : new Button[] {play, access, pickFolder, switchEdition, pickDump, log, send, cancel}) page.addView(b);
+        Style.primary(play);  // AP_ANDROID_STYLE
 
+        // AP_ANDROID_PHONE_RECOMP (apply_android_phone_recomp.py): recompiling the game on the phone, from the dump.
+        recompRun = button(t("Recompilar en el tel\u00e9fono", "Recompile on the phone"), new View.OnClickListener() { public void onClick(View v) {
+            startActivity(new Intent(Home.this, RecompRun.class));
+        } });
+        page.addView(recompRun);
         status = text("", 14, Color.WHITE);
         status.setTypeface(Typeface.MONOSPACE);
-        status.setPadding(0, dp(12), 0, 0);
+        Style.card(status);  // AP_ANDROID_STYLE
         statusView = new ScrollView(this);
         statusView.addView(status);
         page.addView(statusView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         logView = new ScrollView(this);
         logText = text("", 11, Color.rgb(200, 206, 220));
-        logText.setTypeface(Typeface.MONOSPACE);
+        Style.logCard(logText);  // AP_ANDROID_STYLE
         logText.setTextIsSelectable(true);
         logView.addView(logText);
         page.addView(logView, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        setContentView(page);
+        AutoRotate.attach(this, page);   // AP_ANDROID_ROTATE: sideways, the buttons on the left and the state on the right
         setMode(Mode.HOME);
     }
 
@@ -756,7 +992,7 @@ public class Home extends Activity {
     }
 
     Button button(String label, View.OnClickListener l) {
-        Button b = new Button(this);
+        Button b = Style.button(this);  // AP_ANDROID_STYLE
         b.setText(label);
         b.setAllCaps(false);
         b.setOnClickListener(l);

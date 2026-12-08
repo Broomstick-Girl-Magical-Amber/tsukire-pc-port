@@ -73,6 +73,9 @@
 !/android/java/
 !/android/res/
 !/android/boot/
+# AP_ANDROID_RECOMP_KIT (apply_android_recomp_kit.py): the sources of the recompilation kit for the phone (tsuki_run.c,
+# the check's probe files). What the kit makes (_prepare\android-kit, _android\kit_stage) stays out with the rest.
+!/android/recomp/
 # personal (paths of one PC): never in the repo
 /tools/dev.local.ps1
 

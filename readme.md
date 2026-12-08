@@ -19,7 +19,7 @@ This project is a fork of [SuperMarioWonderRecomp](https://github.com/BelmanteGu
 - Both editions are playable. Scenes from the middle of the Arcueid and Ciel routes were played in each edition, including the final scene, and both routes were fast-forwarded from the prologue to their endings with no errors. The game has not been played through in full. All of the "Teach Me, Ciel-sensei" sections were tried.
 - **A Windows launcher (`tsukihime_launcher.exe`) to play**, manage saves and edit controls. **On Linux there is a launcher too** (`bash tools/linux/launcher.sh gui`), see [readme_linux.md](readme_linux.md). [Get it from Releases](https://github.com/Broomstick-Girl-Magical-Amber/tsukire-pc-port/releases).
 - **The port reads your dump directly.** The `.xci` / `.nsp` stays in the repository root and the game reads its files from it. Nothing is extracted.
-- Android port is supported on phones. See the [Android readme](./readme_android.md) for the installation steps.
+- Android port is supported on phones. The game can be recompiled **on the phone itself** from your dump (no PC needed), or on the PC as before. See the [Android readme](./readme_android.md) for the installation steps.<!-- AP_ANDROID_README -->
 - Community patches in `.nsp` format (tested with translation patches on the Japanese edition, on Windows and Linux). See [Updates and patches](#updates-and-patches).
 - Saves are in `data/tsuki/user/save` (Japanese) and `data/tsuki_global/user/save` (global). Saves from an emulator or a Switch save dump can be imported. Back them up before updating or rebuilding.
 - Tested on real hardware with Windows 10, Windows 11 and Ubuntu (Intel, AMD and NVIDIA GPUs), and on Windows 10 and Ubuntu virtual machines.
