@@ -468,6 +468,13 @@ public class Home extends Activity {
             else s.append(t("no est\u00e1, era " + src.hint + ". Ponlo en la carpeta o elige uno con \"Elegir dump\".\n",
                             "not found, it was " + src.hint + ". Put it in the folder or choose one with \"Choose dump\".\n"));
         }
+        if (src == null) {  // AP_ANDROID_DUMP_NOTICE: not recompiled yet, a dump can be chosen anyway
+            pickDump.setEnabled(true);
+            String chosen = chosenDump();
+            if (chosen != null && new File(chosen).isFile())
+                s.append("\n").append(t("Dump elegido ", "Chosen dump ")).append(chosen)
+                 .append(String.format(Locale.ROOT, ", %.1f GB\n", new File(chosen).length() / 1e9));
+        }
         File saves = new File(root, "user/save");
         String[] savesList = saves.list();
         s.append(savesList == null || savesList.length == 0  // AP_ANDROID_TEXTS
@@ -624,6 +631,97 @@ public class Home extends Activity {
         }
     }
 
+    // AP_ANDROID_DUMP_NOTICE (apply_android_dump_notice.py): a dump that is not the one of the edition shown. The dump
+    // of the other edition, already in the folder: switch to it. Anything else: keep it as the chosen dump and say that
+    // it has to be recompiled, with its edition when the .nsp's ticket tells it. Never sends to the recompilation.
+    boolean keepOtherDump(String f, String path) {
+        String other = edition.equals("global") ? "japan" : "global";
+        Source os = readSource(new File(new File(f, other.equals("global") ? "data/tsuki_global" : "data/tsuki"), "romfs_source.bin"));
+        if (os != null && isTheDump(new File(path), os)) {
+            edition = other;
+            prefs().edit().putString("edition", edition).putString("dump", path).apply();
+            refresh();
+            return true;
+        }
+        String ed = dumpEdition(new File(path));
+        prefs().edit().putString("dump", path).apply();
+        refresh();
+        String name = ed == null ? null : ed.equals("global") ? t("global", "global") : t("japonesa", "Japanese");
+        String how = RecompKit.inApk(this)
+            ? t("Para usarlo, toca \"Recompilar en el tel\u00e9fono\".", "To use it, tap \"Recompile on the phone\".")
+            : t("Para usarlo, recomp\u00edlalo en el PC y vuelve a copiar la carpeta.", "To use it, recompile it on the PC and copy the folder again.");
+        String msg;
+        if (ed != null && ed.equals(edition) && new File(dataRoot(f), "romfs_source.bin").isFile())
+            msg = t("Dump elegido. Es de la edici\u00f3n " + name + ", pero no es el que se us\u00f3 al recompilarla. ",
+                    "Dump chosen. It is of the " + name + " edition, but not the one it was recompiled from. ") + how;
+        else if (ed != null)
+            msg = t("Dump elegido. Es de la edici\u00f3n " + name + ", que todav\u00eda no est\u00e1 recompilada. ",
+                    "Dump chosen. It is of the " + name + " edition, which is not recompiled yet. ") + how;
+        else
+            msg = t("Dump elegido. No es el de ninguna edici\u00f3n ya recompilada, as\u00ed que hay que recompilar. ",
+                    "Dump chosen. It is not the one of any edition recompiled yet, so it has to be recompiled. ") + how;
+        say(msg + "\n\n" + status.getText(), true);
+        return true;
+    }
+
+    // The edition of a dump without keys: an .nsp names its title in its ticket ("<title id 16 hex>....tik" in the
+    // PFS0's file list). null for an .xci, an .nsp without a ticket, or another title.
+    static String dumpEdition(File f) {
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            byte[] h = new byte[16];
+            r.readFully(h);
+            if (h[0] != 'P' || h[1] != 'F' || h[2] != 'S' || h[3] != '0') return null;
+            int n = (int) le(h, 4, 4), strs = (int) le(h, 8, 4);
+            if (n < 0 || n > 4096 || strs < 0 || strs > (1 << 20)) return null;
+            r.seek(16 + 24L * n);
+            byte[] names = new byte[strs];
+            r.readFully(names);
+            for (String name : new String(names, StandardCharsets.US_ASCII).split("\0")) {
+                if (!name.toLowerCase(Locale.ROOT).endsWith(".tik") || name.length() < 20) continue;
+                long base;
+                try {
+                    base = Long.parseUnsignedLong(name.substring(0, 16), 16) & ~0xFFFL;
+                } catch (NumberFormatException e) {
+                    continue;
+                }
+                if (base == 0x010057A01E4D4000L) return "global";
+                if (base == 0x01001DC01486A000L) return "japan";
+            }
+        } catch (Exception e) {
+            // unreadable: cannot be told
+        }
+        return null;
+    }
+
+    // A file picked through Downloads, Recent or another root whose document id is not a path: MediaStore knows the
+    // path (msf:N and document:N are MediaStore ids); else the name in the Download folder. null if neither.
+    static android.content.ContentResolver resolver;
+
+    static String mediaPath(Uri uri, String id) {
+        if (resolver == null || id == null) return null;
+        try {
+            long n = Long.parseLong(id.substring(id.indexOf(':') + 1));
+            try (android.database.Cursor c = resolver.query(android.provider.MediaStore.Files.getContentUri("external"),
+                     new String[] {"_data"}, "_id=?", new String[] {Long.toString(n)}, null)) {
+                if (c != null && c.moveToFirst()) {
+                    String p = c.getString(0);
+                    if (p != null && new File(p).isFile()) return p;
+                }
+            }
+        } catch (Exception e) {
+            // not a MediaStore id
+        }
+        try (android.database.Cursor c = resolver.query(uri, new String[] {android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) {
+                File f = new File(new File(android.os.Environment.getExternalStorageDirectory(), "Download"), c.getString(0));
+                if (f.isFile()) return f.getPath();
+            }
+        } catch (Exception e) {
+            // no name
+        }
+        return null;
+    }
+
     void askAccess() {
         try {
             startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
@@ -669,6 +767,10 @@ public class Home extends Activity {
             String id = tree ? DocumentsContract.getTreeDocumentId(uri) : DocumentsContract.getDocumentId(uri);
             if (EXTERNAL_DOCS.equals(auth)) return idToPath(id);
             if (DOWNLOAD_DOCS.equals(auth) && id.startsWith("raw:")) return id.substring(4);  // Downloads, some phones
+            if (!tree) {  // AP_ANDROID_DUMP_NOTICE: Downloads (msf:N), Recent (document:N), ...: the path from MediaStore
+                String p = mediaPath(uri, id);
+                if (p != null) return p;
+            }
         } catch (Exception e) {
             // not a document of a storage provider
         }
@@ -709,6 +811,7 @@ public class Home extends Activity {
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
         if (result != RESULT_OK || data == null || data.getData() == null) return;
+        resolver = getContentResolver();  // AP_ANDROID_DUMP_NOTICE: for mediaPath
         String path = uriToPath(data.getData(), req == REQ_FOLDER);
         if (path == null) {
             say(t("Eso no es una carpeta del almacenamiento del tel\u00e9fono o de la tarjeta SD. El juego lee rutas normales.\n"
@@ -730,7 +833,7 @@ public class Home extends Activity {
         // a dump: it must be the one of romfs_source.bin
         String f = folder();
         Source src = f == null ? null : readSource(new File(dataRoot(f), "romfs_source.bin"));
-        if (f != null && isDumpName(path) && !isTheDump(new File(path), src) && otherEditionDump(f, path)) return;  // AP_ANDROID_EDITION_PICK
+        if (f != null && isDumpName(path) && !isTheDump(new File(path), src) && keepOtherDump(f, path)) return;  // AP_ANDROID_DUMP_NOTICE
         if (!isDumpName(path) || !isTheDump(new File(path), src)) {
             refresh();
             say(t("Ese archivo no es un dump .xci o .nsp del juego con el que se recompil\u00f3", "That file is not an .xci or .nsp dump of the game it was recompiled from")  // AP_ANY_CONTAINER

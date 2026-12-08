@@ -64,6 +64,7 @@ public class RecompRun extends Activity {
         buildViews();
         final String ed = getIntent().getStringExtra(EXTRA_EDITION);
         fixedDump = getIntent().getStringExtra(EXTRA_DUMP);
+        Home.resolver = getContentResolver();  // AP_ANDROID_DUMP_NOTICE: Home.uriToPath for the files of Downloads
         if (saved == null && ed != null && !RecompService.running())
             handler.post(new Runnable() { public void run() { ask(ed); } });
         if (saved == null && android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != 0)
@@ -170,6 +171,11 @@ public class RecompRun extends Activity {
             String m = missing();
             sb.append(m != null ? m : t("Listo para recompilar el juego desde el dump de la carpeta del port.",
                                         "Ready to recompile the game from the dump of the port folder."));
+            String chosen = prefs().getString("dump", null);  // AP_ANDROID_DUMP_NOTICE: the dump chosen on the home screen
+            if (m == null && fixedDump == null && chosen != null)
+                sb.append(new File(chosen).isFile()
+                    ? t("\nDump elegido " + chosen, "\nChosen dump " + chosen)
+                    : t("\nEl dump elegido ya no est\u00e1 en " + chosen, "\nThe chosen dump is no longer at " + chosen));
             if (m != null) color = Color.rgb(255, 170, 120);
             bar.setVisibility(View.GONE);
         } else {

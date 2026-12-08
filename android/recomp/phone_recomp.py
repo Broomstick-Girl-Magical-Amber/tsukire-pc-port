@@ -236,8 +236,12 @@ def identify(c, path):
 def dumps(c):
     """[(edition, program_id, path)] for the dumps of the port folder (+ --dump)."""
     cands = []
-    if c.dump:
-        cands.append(os.path.abspath(c.dump))
+    if c.dump:  # AP_ANDROID_DUMP_NOTICE: the dump chosen in the app, wherever it is
+        info(f"chosen dump: {c.dump}")
+        if os.path.isfile(c.dump):
+            cands.append(os.path.abspath(c.dump))
+        else:
+            warn(f"the chosen dump {c.dump} cannot be read")
     for f in sorted(os.listdir(c.root)):
         p = os.path.join(c.root, f)
         if os.path.isfile(p) and f.lower().endswith((".xci", ".nsp")) and os.path.abspath(p) not in cands:
@@ -972,7 +976,8 @@ def main():
             emit("RESULT", "ok list")
             return 0
         if not found:
-            fail("there is no dump of the game (.xci/.nsp) in the port folder")
+            fail("there is no dump of the game (.xci/.nsp) in the port folder"  # AP_ANDROID_DUMP_NOTICE
+                 + (f" nor a usable one at {c.dump}" if c.dump else " and none was chosen in the app"))
         if a.edition:
             sel = [f for f in found if f[0] == a.edition]
             if not sel:
