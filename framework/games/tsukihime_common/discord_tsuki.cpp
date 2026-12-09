@@ -63,7 +63,7 @@
 namespace {
 
 // ---------------------------------------------------------------------------------------------- configuracion
-constexpr const char* kAppId = "1561573111818879056";                  // Discord Developer Portal, una app para las 2
+constexpr const char* kAppId = "1442736527015809116";                  // Discord Developer Portal, una app para las 2
 constexpr const char* kLargeImage = "landscape";                       // nombre del asset en Rich Presence > Art Assets
 constexpr const char* kLargeText = "Tsukihime -A piece of blue glass moon-";
 constexpr int kMinSendSeconds = 4;    // entre dos SET_ACTIVITY (Discord: 5 cada 20 s)
