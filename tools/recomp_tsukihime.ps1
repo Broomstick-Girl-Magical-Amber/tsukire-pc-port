@@ -331,6 +331,7 @@ $Markers = @(
     @('both', 'tools\recomp_tsukihime.ps1', 'AP_LINUX_INSTALL', 'apply_linux_install.py', $false),
     @('both', 'tools\recomp_tsukihime.ps1', 'AP_VENV_AUTO', 'apply_venv_auto.py', $false),
     @('both', 'tools\recomp_tsukihime.ps1', 'AP_NO_FORMAT_PREF', 'apply_no_format_pref.py', $false),
+    @('both', 'tools\recomp_tsukihime.ps1', 'AP_VENV_HEAL', 'apply_venv_heal.py', $false),
     @('global', 'tools\internal\regen_tsuki_global.ps1', 'AP_JT_MOV', 'apply_jt_mov.py', $true)
 )
 
@@ -698,10 +699,14 @@ function Step0 {
         $reqTxt = Under $Tools 'requirements.txt'
         if (-not (Test-Path -LiteralPath $reqTxt)) { Fail "the project python does not have lz4 (nso2bin.py needs it) and $reqTxt is missing (it comes with the repo)" }
         Warn 'the project python does not have lz4 (nso2bin.py needs it): installing tools\requirements.txt in its venv (pip; no administrator needed)'
+        if ((RunCapture $Python @('-m', 'pip', '--version')).Code -ne 0) {   # AP_VENV_HEAL: venv without pip (interrupted creation)
+            Warn 'the venv has no pip (an interrupted install?): python -m ensurepip'
+            [void](RunCapture $Python @('-m', 'ensurepip', '--upgrade', '--default-pip'))
+        }
         $pip = RunCapture $Python @('-m', 'pip', 'install', '--disable-pip-version-check', '-r', $reqTxt)
         foreach ($l in $pip.Output) { Info "  $l" }
         $r = RunCapture $Python @('-c', 'import lz4.block')
-        if ($r.Code -ne 0) { Fail "the project python does not have lz4 (nso2bin.py needs it) and pip could not install it (code $($pip.Code); network?). By hand: `"$Python`" -m pip install -r `"$reqTxt`"" }
+        if ($r.Code -ne 0) { Fail "the project python does not have lz4 (nso2bin.py needs it) and pip could not install it (code $($pip.Code); network?). If it keeps failing, delete framework\private\venv and run tools\install_requirements.ps1 -From 6. By hand: `"$Python`" -m pip install -r `"$reqTxt`"" }
         Info 'lz4 installed in the venv'
     }
     Info "tools OK (python, nso2bin, containers/exefs_shaders, harness, cmake)"

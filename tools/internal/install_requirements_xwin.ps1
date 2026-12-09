@@ -374,7 +374,9 @@ function ChainPending([string]$name) {
         'python' {
             if (-not (DetectWin 'python')) { return $true }
             $venvPy = PathOf $Framework 'private\venv\Scripts\python.exe'
-            return ($From -le 6 -and $To -ge 6 -and -not (Test-Path -LiteralPath $venvPy))
+            # AP_VENV_HEAL: a venv without pip (interrupted "python -m venv") is also pending: step 6 repairs it
+            $venvPip = PathOf $Framework 'private\venv\Lib\site-packages\pip'
+            return ($From -le 6 -and $To -ge 6 -and (-not (Test-Path -LiteralPath $venvPy) -or -not (Test-Path -LiteralPath $venvPip)))
         }
         'misc' {
             if (-not (DetectWin 'cmake') -or -not (DetectWin 'ninja')) { return $true }
