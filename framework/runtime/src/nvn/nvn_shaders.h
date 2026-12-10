@@ -1,4 +1,4 @@
-// NVN shader stages -> the SPIR-V translated offline (docs/nvn/TRANSLATOR.md, "Runtime side").
+// NVN shader stages -> the SPIR-V translated offline.
 //
 // Every Maxwell code block of the game was translated ahead of time by Ryujinx's translator (tools/maxwell/
 // spirv_harness) into <data root>/spirv/<hash>.spv, <hash> = the first 16 hex digits of the SHA-1 of the whole code
@@ -7,7 +7,7 @@
 // buffer. That is what this file provides.
 //
 // Everything above "the runtime cache" is plain C++ with no dependency on the rest of the runtime, so that
-// tests/shader_cache_test.cpp can run the same code over all 12,717 shaders (build with -DNX_SHADERS_STANDALONE).
+// it can be built on its own (-DNX_SHADERS_STANDALONE).
 #pragma once
 
 #include <cstddef>
@@ -39,7 +39,7 @@ private:
 std::string sha1_hex(const void* data, size_t size);                 // 40 lowercase hex digits
 std::string shader_hash(const uint8_t* code, uint32_t size);          // the first 16 of them: the .spv file name
 
-// ---- the NVN control section (docs/nvn/SHADERS.md) ----------------------------------------------------------------
+// ---- the NVN control section ----------------------------------------------------------------
 
 constexpr uint32_t kShaderControlMagic = 0x98761234;
 
@@ -83,7 +83,7 @@ struct ImageShape {
     ScalarType component = ScalarType::Other;
 };
 
-// What a binding is in NVN terms. The translator's scheme (TRANSLATOR.md, "Where NVN puts resources"):
+// What a binding is in NVN terms. The translator's scheme:
 //   c[0] driver constants, c[1] the block's constant data, c[2] texture/image handles, c[3+n] uniform block n.
 enum class NvnSource : uint8_t {
     Unknown,
@@ -142,7 +142,7 @@ struct ShaderReflection {
 // Parses a SPIR-V module (`count` 32-bit words). False with a reason in `error` if the module is malformed.
 bool reflect_spirv(const uint32_t* words, size_t count, ShaderReflection& out, std::string* error = nullptr);
 
-// ---- the harness's own record (private/wonder/spirv/results.tsv, column "resources") --------------------------------
+// ---- the harness's own record (spirv/results.tsv, column "resources") --------------------------------
 // The SPIR-V carries everything except where a storage buffer's address came from: the translator names storage
 // buffers by slot ("vp_s0"), not by their c[0] offset. The harness printed that offset in results.tsv, so the
 // runtime reads it from there. Format (tools/maxwell/spirv_harness/Program.cs, DescribeResources):
@@ -176,7 +176,7 @@ std::string sampler_type_text(const ImageShape& s);  // Ryujinx SamplerType text
 // (Ryujinx.Graphics.Shader/SupportBuffer.cs; filling rules from Ryujinx.Graphics.Gpu/Memory/SupportBufferUpdater.cs),
 // MIT License, Copyright (c) Ryujinx Team and Contributors. Every field is a 16-byte vec4 slot.
 //
-// With the answers the harness baked (TRANSLATOR.md, "What only the runtime knows") Wonder's SPIR-V reads only
+// With the answers the harness baked the SPIR-V reads only
 // render_scale (texture size queries, texel fetches, gl_FragCoord.xy; 3,390 shaders) and frag_scale_count (183 vertex
 // shaders index their scales past the fragment ones): with every scale 1 those reads are identities.
 // viewport_* are read only by variants with viewport transform disabled or Y negate, is_bgra only when the host has
@@ -216,7 +216,7 @@ struct ShaderInfo {
     std::vector<uint8_t> constants;
     uint32_t local_size[3] = {1, 1, 1};  // compute: from control +0x748 (equals the SPIR-V's LocalSize)
     // dynamic_uniform_bindings and written_storage_bindings (nvn_spirv_patch.cpp), computed when the runtime cache
-    // loads the shader so the replay has no lookup per draw (docs/nvn/android-perf/PLAN.md R4). Unknown: computed
+    // loads the shader so the replay has no lookup per draw. Unknown: computed
     // on use, as before.
     bool masks_known = false;
     uint64_t dynamic_uniforms = 0, written_storage = 0;

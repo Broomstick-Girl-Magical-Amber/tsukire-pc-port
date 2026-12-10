@@ -1,4 +1,4 @@
-// A janitor thread for work that need not hold up the replay (docs/nvn/android-perf/PHASE4.md C2b): resetting a
+// A janitor thread for work that need not hold up the replay: resetting a
 // retired slot's command pool and descriptor pool. On Adreno vkResetCommandPool frees the driver's per-pass objects,
 // ~1.2 ms per course frame on the replay thread. A retired slot is not touched again until frame_begin takes it, so
 // its pools can be reset here meanwhile (Vulkan's external synchronisation holds: one thread at a time), and

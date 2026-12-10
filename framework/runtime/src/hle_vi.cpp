@@ -1,6 +1,5 @@
 // nn::vi (display/layers) and nv:: (graphics driver setup) at the API level. The layer is the platform's window
-// (Win32 window / Android surface); its handle is the "native window" the game hands to vkCreateViSurfaceNN, which
-// the Vulkan bridge turns into the platform's surface.
+// (Win32 window / Android surface); its handle is the "native window" the game hands over.
 #include <cstdlib>
 #include <memory>
 #include <mutex>
@@ -14,7 +13,7 @@
 namespace nx {
 
 // NX_DISPLAY_HZ=<hz> (30..360; study fps-unlock-1710): the host vsync event and the present unit run at <hz> instead of
-// 60. Experimental: Wonder's logic steps one 1/60 s unit per present interval, so above 60 the game runs fast.
+// 60. Experimental: some game logic steps one 1/60 s unit per present interval, so above 60 the game runs fast.
 uint64_t display_period_ns() {
     static const uint64_t p = [] {
         const char* e = std::getenv("NX_DISPLAY_HZ");

@@ -1,6 +1,6 @@
-// ASTC LDR decoding on the CPU, for GPUs without textureCompressionASTC_LDR (NVIDIA and AMD desktop GPUs). Wonder
-// ships some textures as ASTC (the title key art among them); on such a GPU they are decoded to RGBA8 at upload
-// (nvn_upload.cpp), from the Khronos Data Format Specification's ASTC chapter. docs/nvn/WINDOWS-PLAN.md, DEBUG-2 #69.
+// ASTC LDR decoding on the CPU, for GPUs without textureCompressionASTC_LDR (NVIDIA and AMD desktop GPUs). A game
+// may ship textures as ASTC; on such a GPU they are decoded to RGBA8 at upload
+// (nvn_upload.cpp), from the Khronos Data Format Specification's ASTC chapter.
 //
 // Self-contained (no nvn.h, no Vulkan): tests/astc_test.cpp compiles it on its own.
 #pragma once

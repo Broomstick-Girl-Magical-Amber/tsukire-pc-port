@@ -25,7 +25,7 @@ using namespace nx::vk;
 
 // NVN views carry a format: the game renders into RGBA8 textures through sRGB views (the GPU encodes on write and
 // blends in linear) and samples them the same way. Ignoring it lost one conversion per draw: far too much contrast
-// and saturation (docs/nvn/DEBUG.md #29).
+// and saturation.
 VkFormat view_format(const GpuImage& img, uint32_t nvn) {
     if (VkFormat f; bc_view_format(img, nvn, f)) return f;  // decoded BC (nvn_bc.cpp)
     if (!nvn || nvn == img.nvn_format || img.alpha_from_r || img.aspect != VK_IMAGE_ASPECT_COLOR_BIT) return img.format;
@@ -34,7 +34,7 @@ VkFormat view_format(const GpuImage& img, uint32_t nvn) {
     format_block(nvn, bw, bh, bytes);
     format_block(img.nvn_format, iw, ih, ibytes);
     // The sizes of the host formats: R11G11B10F is 4 bytes in NVN but RGBA16F here, and a 4-byte view (RGBA8, R32F)
-    // of an 8-byte image is no valid view (G4, docs/nvn/DEBUG.md #50). NX_VIEW_NVN_SIZES=1: the NVN sizes (bisecting).
+    // of an 8-byte image is no valid view (G4). NX_VIEW_NVN_SIZES=1: the NVN sizes (bisecting).
     static const bool nvn_sizes = std::getenv("NX_VIEW_NVN_SIZES") != nullptr;
     if (!nvn_sizes && vk_block_bytes(f) && vk_block_bytes(img.format))
         bytes = vk_block_bytes(f), ibytes = vk_block_bytes(img.format);
@@ -130,7 +130,7 @@ bool strip_unused_caps(std::vector<uint32_t>& code, bool interlock, bool subgrou
 VkShaderModule module_of(const ShaderInfo* s, const uint8_t* kinds = nullptr, uint32_t unwritten = 0) {
     static std::map<std::tuple<const ShaderInfo*, std::string, uint32_t>, VkShaderModule> cache;
     // The integer-vertex-input patch (skinned models' bone indices; without it Metal refuses every character's
-    // pipeline, DEBUG.md #25/#26). NX_INT_ATTRIBS=0 turns it off.
+    // pipeline). NX_INT_ATTRIBS=0 turns it off.
     static const char* int_env = std::getenv("NX_INT_ATTRIBS");
     static const bool off = int_env && int_env[0] == '0';
     std::string k = kinds && !off ? std::string(reinterpret_cast<const char*>(kinds), 16) : std::string(16, '\0');
@@ -277,7 +277,7 @@ VkImageView view_of(GpuImage& img, VkImageViewType type, const ViewInfo& view) {
 }
 
 // R11G11B10F (0x3f) has no alpha, stored here as RGBA16F: sampling reads alpha 1 and blending takes destination
-// alpha as 1, as Maxwell does (G4, docs/nvn/DEBUG.md #50). NX_R11G11B10_RAW=1: the stored alpha (bisecting).
+// alpha as 1, as Maxwell does (G4). NX_R11G11B10_RAW=1: the stored alpha (bisecting).
 bool ufloat_raw() {
     static const bool raw = std::getenv("NX_R11G11B10_RAW") != nullptr;
     return raw;
@@ -550,7 +550,7 @@ VkPipeline graphics_pipeline(const PipelineKey& key, const ProgramLayout& layout
 // Pending nvnTextureWriteTexels regions go to the image (a transfer: outside render passes).
 void apply_texel_writes(VkCommandBuffer cb, Texture& t, GpuImage& img) {
     // Nothing queued (nearly always): no lock. Every sampled texture of every draw comes here, and taking the
-    // registry lock alone also invalidated every thread's get<T> cache each time (docs/nvn/PERF-PLAN.md).
+    // registry lock alone also invalidated every thread's get<T> cache each time.
     if (!t.has_writes.load(std::memory_order_acquire)) return;
     std::vector<Texture::TexelWrite> writes;
     {
@@ -667,7 +667,7 @@ GpuImage* ensure_contents(VkCommandBuffer cb, uint64_t texture) {
     }
     // A render target (COMPRESSIBLE, flag 0x8) the GPU never wrote through this image: its guest memory never holds
     // GPU output here (another target over the same memory left only stale data), so it starts cleared, not uploaded
-    // (G3 cause 2, docs/nvn/DEBUG.md #50). NX_RT_UPLOAD=1: uploaded as before; NX_ALIAS_MAGENTA=1: cleared magenta.
+    // (G3 cause 2). NX_RT_UPLOAD=1: uploaded as before; NX_ALIAS_MAGENTA=1: cleared magenta.
     static const bool rt_upload = std::getenv("NX_RT_UPLOAD") != nullptr;
     static const bool magenta = std::getenv("NX_ALIAS_MAGENTA") != nullptr;
     if (upload && !rt_upload && (t->flags & 0x8) && !img->uploaded && !img->texels && !dirty) {
@@ -708,9 +708,9 @@ VkImageView sampled_view(VkCommandBuffer cb, uint64_t texture, const ImageShape&
     transition(cb, *img, *layout);
     // The swizzle belongs to the texture (its builder, or its pool view), not to the image: an image may be shared
     // with or inherited from another texture over the same memory (#36, #42), whose swizzle differs. With the
-    // image's, the UI's single-channel masks lost their alpha and drew as rectangles (docs/nvn/DEBUG.md #44).
+    // image's, the UI's single-channel masks lost their alpha and drew as rectangles.
     // The slot's own view decides: pool_swizzle is whichever slot registered the texture last (the world map's player
-    // mask read as G G G G: a flat silhouette, DEBUG-2.md #67). NX_POOL_SWIZZLE_ANY=1: as before.
+    // mask read as G G G G: a flat silhouette). NX_POOL_SWIZZLE_ANY=1: as before.
     static const bool pool_any = std::getenv("NX_POOL_SWIZZLE_ANY") != nullptr;
     ViewInfo vi = view ? *view : ViewInfo{};
     if (!vi.swizzle && !img->alpha_from_r)

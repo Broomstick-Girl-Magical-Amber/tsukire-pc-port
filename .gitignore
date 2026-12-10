@@ -26,20 +26,13 @@
 !/NOTICE.md
 !/README.md
 
-# tools\: only scripts and patches (not nstool.exe or Python cache)
+# tools\: only scripts (not nstool.exe or Python cache)
 !/tools/
 /tools/*
 !/tools/*.ps1
 !/tools/*.py
-# subfolders by purpose: internal (called by recomp), patches (apply_*.py, already applied in
-# framework\), dev (analysis), tests
+# subfolders by purpose: internal (called by recomp), dev (analysis), tests
 !/tools/internal/
-!/tools/patches/
-
-/tools/patches/diag_packaged_layout.py
-# temporary diagnostics
-/tools/patches/*_diag.py
-
 !/tools/dev/
 !/tools/tests/
 # nsextract (C#, LibHac): only the sources are tracked (not bin\ or obj\)
@@ -168,8 +161,6 @@
 !/utils/KeyboardButtons/keyboard-input-icons/key-keyboard-arrows.png
 !/utils/KeyboardButtons/keyboard-input-icons/key-keyboard-wasd.png
 /utils/KeyboardButtons/keyboard-input-icons/*-outlined.png
-# a local diagnostic (apply_packaged_layout.py mentions it), not used by recomp_tsukihime.ps1
-/tools/patches/diag_packaged_layout.py
 
 # ---- safety net (also applies inside what is allowed) ----
 # keys, dumps and Switch containers

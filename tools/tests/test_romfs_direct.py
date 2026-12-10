@@ -621,7 +621,7 @@ def main():
                       if o + n <= d.l6_off + d.l6_size)
             check(okr, "mods_nsp: DumpBase.read_section = BaseRomfs.read_section (300 random ranges)")
         else:
-            print("skip mods_nsp --base-dump part: apply_romfs_direct.py not applied")
+            print("skip mods_nsp --base-dump part, the romfs direct change is not in the tree")
 
         if want_cxx:
             res = cxx_test(work, data, check)
@@ -649,7 +649,7 @@ def main():
                 if "AP_ROMFS_DIRECT" in (ROOT / "framework" / "runtime" / "src" / "hle_fs.cpp").read_text(encoding="utf-8"):
                     hle_test(work, data, root, check, shutil.which("g++") or shutil.which("clang++"))
                 else:
-                    print("skip hle_fs part: apply_romfs_direct.py not applied")
+                    print("skip hle_fs part, the romfs direct change is not in the tree")
 
     print("all passed" if not Checker.fails else f"{Checker.fails} failed")
     return 1 if Checker.fails else 0

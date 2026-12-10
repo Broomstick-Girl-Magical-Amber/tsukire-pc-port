@@ -1,4 +1,4 @@
-// The NVN present pass (docs/nvn/ANDROID-PORT.md A2; DEBUG-2.md #79): the window texture drawn into the swapchain
+// The NVN present pass: the window texture drawn into the swapchain
 // image by a render pass instead of vkCmdBlitImage.
 // - Rotated by the swapchain's preTransform: phones scan out portrait, and a pre-rotated image goes to the display
 //   controller as is (the compositor rotates otherwise, on the GPU whenever system UI is on top).
@@ -2032,7 +2032,7 @@ bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop,
     icons_upload(cb);  // AP_TOUCH_MENU: the buttons' images, once (outside the render pass)
     // The set and the circles' uniform data come from this submit's slot (descriptor pool and upload ring, reset when
     // the slot is retired): nothing a frame still in flight reads is written. Per swapchain image they were not safe
-    // (MAILBOX can hand an image back before the frame that last drew into it finished; review of DEBUG-2.md #88).
+    // (MAILBOX can hand an image back before the frame that last drew into it finished).
     VkDescriptorSet set = descriptor_set(g.set_layout);
     Upload ubo = upload_alloc(sizeof(float) * 4 * kOverlayMax, 256);
     std::memset(ubo.ptr, 0, sizeof(float) * 4 * kOverlayMax);
@@ -2046,7 +2046,7 @@ bool present_pass_record(VkCommandBuffer cb, GpuImage& src, const int32_t* crop,
     p_vkUpdateDescriptorSets(vk_device(), 2, w, 0, nullptr);
 
     Push p{};
-    // Host uv -> upright uv, undoing the clockwise turn the display applies (as vk_present.cpp).
+    // Host uv -> upright uv, undoing the clockwise turn the display applies.
     static const float kRot[4][6] = {{1, 0, 0, 1, 0, 0}, {0, -1, 1, 0, 0, 1}, {-1, 0, 0, -1, 1, 1}, {0, 1, -1, 0, 1, 0}};
     int r = g.transform == VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR    ? 1
             : g.transform == VK_SURFACE_TRANSFORM_ROTATE_180_BIT_KHR ? 2

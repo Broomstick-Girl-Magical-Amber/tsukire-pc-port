@@ -3,7 +3,7 @@
 // frame, each a full-resolution load on a tile GPU for data the clear then overwrote. Such a clear is now kept
 // pending and becomes the loadOp CLEAR of the pass the next draw begins on the same targets (same extent, so the
 // same area as the quad). Anything else first (a draw on other targets or sampling a cleared image, a dispatch, a
-// copy, the submit's end) clears it in a pass of its own with no draw (docs/nvn/DEBUG.md #47).
+// copy, the submit's end) clears it in a pass of its own with no draw.
 // NX_EAGER_CLEARS=1: the old way (bisecting).
 // Clears are scissored and channel-masked, as on Maxwell (G6): a clear inside a scissor smaller than its target, or
 // with some channels masked off, is never a loadOp; it runs in the pass, with vkCmdClearAttachments on the scissor
@@ -117,12 +117,12 @@ uint32_t clears_apply(const Targets& t, VkRenderingAttachmentInfo* colors, VkRen
     return cleared;
 }
 
-// A pending clear that no pass takes, as transfer clears instead of an empty pass (docs/nvn/android-perf/PHASE4.md
-// G5A): on Adreno each pass makes the driver's per-pass objects (~40-57 us), ~11 such passes per course frame. A pending
+// A pending clear that no pass takes, as transfer clears instead of an empty pass:
+// on Adreno each pass makes the driver's per-pass objects (~40-57 us), ~11 such passes per course frame. A pending
 // clear covers its whole target (draw_clear defers only those), so clearing the view's level and layer is the same.
 // Not for a view in another format than its image (a loadOp clears through the view, an sRGB view encodes), nor for
 // 3D images (a transfer clear takes every slice): those keep the pass. Android by default (MoltenVK encodes a transfer
-// clear as a Metal encoder of its own, DEBUG.md #31); NX_CLEARS_PASS=1: the pass; NX_CLEARS_TRANSFER=1: elsewhere too.
+// clear as a Metal encoder of its own); NX_CLEARS_PASS=1: the pass; NX_CLEARS_TRANSFER=1: elsewhere too.
 bool transfer_clears() {
     static const bool on = [] {
 #if defined(__ANDROID__)
@@ -196,7 +196,7 @@ void clears_log() {
 
 // Clears run inside the render pass of the current targets (vkCmdClearAttachments), or become the loadOps of the
 // next one (above). A transfer clear between passes was a Metal encoder of its own and made the next pass reload its
-// targets: most of the ~25 ms per frame of GPU time "outside passes" (docs/nvn/DEBUG.md #31). Depth and stencil
+// targets: most of the ~25 ms per frame of GPU time "outside passes". Depth and stencil
 // clears honour the call's masks.
 void draw_clear(VkCommandBuffer cb, const Targets& t, const Cmd& c) {
     bool color = c.op == Cmd::ClearColor;
@@ -219,7 +219,7 @@ void draw_clear(VkCommandBuffer cb, const Targets& t, const Cmd& c) {
     static const bool transfer = std::getenv("NX_TRANSFER_CLEARS") != nullptr;  // bisecting: whole-image clears
     static const bool eager = std::getenv("NX_EAGER_CLEARS") != nullptr;
     // Off unless NX_CLEARS_SCISSOR=1: clipping clears to the bound scissor broke the course (whole regions left
-    // uncleared: huge black/white shapes, DEBUG.md #52), so NVN's clears are not scissored the way this reads it.
+    // uncleared: huge black/white shapes), so NVN's clears are not scissored the way this reads it.
     static const bool no_scissor = std::getenv("NX_CLEARS_SCISSOR") == nullptr;
     static const bool no_mask = std::getenv("NX_CLEARS_NO_MASK") != nullptr;
     // The part of the target the clear covers: the scissor (pass coordinates, as the draws') within the target.

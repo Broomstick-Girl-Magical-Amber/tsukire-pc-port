@@ -97,7 +97,7 @@ def main():
         print("skip: no g++/clang++")
         return 0
     if "AP_ANDROID_DOUBLE_TAP" not in HID.read_text(encoding="utf-8"):
-        print("FAIL: apply_android_double_tap.py is not applied to " + str(HID))
+        print("FAIL: the double tap change is not in " + str(HID))
         return 1
     fails = 0
     with tempfile.TemporaryDirectory() as t:

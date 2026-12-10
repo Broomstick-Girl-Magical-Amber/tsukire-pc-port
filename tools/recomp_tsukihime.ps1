@@ -10,7 +10,7 @@
 #   .\recomp_tsukihime.ps1 -Edition global -From 3 -Compare <hashes.txt>   # check against an inventory
 #
 # Steps (each one checks its result; if it is already done and verified, it is skipped):
-#   0 precheck       tools, framework patches (markers of each apply_*.py), keys, space
+#   0 precheck       tools, framework tree check, keys, space
 #   1 identify       program ID of the base application, read with tools\nsextract (C#, LibHac). The container is
 #                    recognized by its header (PFS0 = NSP, HEAD = XCI), not by the extension or the edition.
 #   2 extract        exefs + romfs straight from the input with nsextract (in _recomp\, moved at the end); AP_DROP_UNUSED:
@@ -115,224 +115,41 @@ $Recipe = RecipeRead
 $Editions = RecipeEditions $Recipe
 $FontSha256 = "$($Recipe.font_sha256)".ToUpperInvariant()
 
-# Markers: string each apply_*.py uses to detect that it is already applied (read from the patchers).
-# Ed: both | japan | global. Created = file created by step 4 (checked after that step).
-$Markers = @(
-    @('both', 'tools\recomp_tsukihime.ps1', 'AP_NINJA_LOG_FORCE', 'apply_ninja_log_force.py', $false),
-    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_LINUX_BUILD', 'apply_linux_build.py', $false),
-    @('both', 'framework\recomp\analysis.py', '_JT_LSR = ', 'apply_jt_lsr.py (version 2)', $false),
-    @('both', 'framework\runtime\src\kernel.cpp', 'CancelSynchronization that arrived before', 'apply_cancel_sync.py', $false),
-    @('japan', 'tools\internal\regen_tsuki.ps1', 'AP_HOOK_NAME_TABLE', 'apply_hook_name_table.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_hooks_nombres_tsuki.cpp', 'AP_HOOK_NAME_TABLE', 'hle_hooks_nombres_tsuki.cpp (in the repo)', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_draw_state.h', 'stage_program', 'apply_stage_programs.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_draw_state.cpp', 'stage_program', 'apply_stage_programs.py', $false),
-    @('both', 'framework\games\tsukihime_common\title_bg.cpp', 'AP_TITLE_MUSIC_LOOP', 'apply_title_music_loop.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_draw.cpp', 'stage_program', 'apply_stage_programs.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn.h', 'apply_clear_texture', 'apply_clear_texture.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.h', 'apply_clear_texture', 'apply_clear_texture.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_draw_state.cpp', 'apply_clear_texture', 'apply_clear_texture.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_copy.cpp', 'apply_clear_texture', 'apply_clear_texture.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_draw.cpp', 'origin_lower_left', 'apply_origin_lower_left.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'origin_lower_left', 'apply_origin_lower_left.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_draw.cpp', 'NX_DEFAULT_ORIGIN_LOWER_LEFT', 'apply_origin_default.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'NX_DEFAULT_ORIGIN_LOWER_LEFT', 'apply_origin_default.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'pick_swapchain_format', 'apply_srgb_present.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'AP_ASPECT', 'apply_aspect.py', $false),
-    @('both', 'framework\runtime\src\platform.h', 'AP_ASPECT', 'apply_aspect.py', $false),
-    @('both', 'framework\runtime\src\platform_win.cpp', 'AP_ASPECT', 'apply_aspect.py', $false),
-    @('both', 'framework\runtime\include\nx\game.h', 'nvn_format_count', 'apply_nvn_format_table.py', $false),
-    @('both', 'framework\runtime\include\nx\game.h', 'audio_execution_mode_offset', 'apply_audio_sdk.py', $false),
-    @('both', 'framework\runtime\src\hle_audio.cpp', 'execution_mode_offset()', 'apply_audio_sdk.py', $false),
-    @('both', 'framework\runtime\src\hle_audio.cpp', 'OpenDefaultAudioOutNoEvent', 'apply_audio_out.py', $false),
-    @('both', 'framework\runtime\src\hle_audio.cpp', 'AP_AUDIO_PACE', 'apply_audio_pace.py', $false),
-    @('both', 'framework\runtime\src\platform.h', 'AP_MOUSE', 'apply_mouse.py', $false),
-    @('both', 'framework\runtime\src\platform_win.cpp', 'AP_MOUSE', 'apply_mouse.py', $false),
-    @('both', 'framework\runtime\src\hle_hid.cpp', 'AP_MOUSE', 'apply_mouse.py', $false),
-    @('both', 'framework\runtime\src\platform.h', 'AP_PAD_SOURCE', 'apply_pad_source.py', $false),
-    @('both', 'framework\runtime\src\platform_win.cpp', 'AP_PAD_SOURCE', 'apply_pad_source.py', $false),
-    @('both', 'framework\runtime\src\hle_hid.cpp', 'AP_PAD_SOURCE', 'apply_pad_source.py', $false),
-    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_ANDROID_BUILD', 'apply_android_build.py', $false),
-    @('japan', 'framework\games\tsukihime\game.cmake', 'AP_ANDROID_BUILD', 'apply_android_build.py', $false),
-    @('global', 'framework\games\tsukihime_global\game.cmake', 'AP_ANDROID_BUILD', 'apply_android_build.py', $true),
-    @('both', '.gitignore', 'AP_ANDROID_BUILD', 'apply_android_build.py', $false),
-    @('both', 'framework\runtime\src\platform_win.cpp', 'AP_WINDOW', 'apply_game_window.py', $false),
-    @('both', 'framework\runtime\src\platform.h', 'AP_ANDROID_INPUT', 'apply_android_input.py', $false),
-    @('both', 'framework\runtime\src\platform_android_input.cpp', 'AP_ANDROID_INPUT', 'apply_android_input.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_hid_tsuki.cpp', 'AP_ANDROID_INPUT', 'apply_android_input.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_carga.cpp', 'AP_CARGA_CACHE', 'apply_carga_cache.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_hid_tsuki.cpp', 'AP_ANDROID_DOUBLE_TAP', 'apply_android_double_tap.py', $false),
-    @('both', 'framework\runtime\src\svc_am.cpp', 'AP_LANG_LOG', 'apply_lang_log.py', $false),
-    @('both', 'framework\recomp\__main__.py', 'AP_RECOMP_HOOKS', 'apply_recomp_hooks.py', $false),
-    @('both', 'framework\runtime\include\nx\runtime.h', 'AP_RECOMP_HOOKS', 'apply_recomp_hooks.py', $false),
-    @('both', 'framework\runtime\src\loader.cpp', 'AP_RECOMP_HOOKS', 'apply_recomp_hooks.py', $false),
-    @('japan', 'tools\internal\regen_tsuki.ps1', 'AP_RECOMP_HOOKS', 'apply_recomp_hooks.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_hooks_tsuki.cpp', 'AP_RECOMP_HOOKS', 'hle_hooks_tsuki.cpp (in the repo)', $false),
-    @('both', 'framework\runtime\src\language.h', 'AP_LANG_DEFAULT', 'apply_game_language.py', $false),
-    @('both', 'framework\runtime\src\language.h', 'AP_LANGUAGE_CACHE', 'apply_language_cache.py', $false),
-    @('both', 'framework\runtime\src\platform_android.cpp', 'AP_LANGUAGE_CACHE', 'apply_language_cache.py', $false),
-    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'NX_TSUKI_COMMON', 'games\tsukihime_common (shared code, in the repo)', $false),
-    @('both', 'framework\games\tsukihime_common\hle_movie.cpp', 'write_frame_to_texture', 'apply_movie_texture.py', $false),
-    @('both', 'framework\runtime\src\platform_linux.cpp', 'AP_LINUX_PLATFORM', 'apply_linux_platform.py', $false),
-    @('both', 'framework\runtime\src\platform_win.cpp', 'AP_DATA_ROOT_EXE', 'apply_data_root_exe.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_movie.cpp', 'AP_DISCORD', 'apply_discord.py', $false),
-    @('both', 'framework\games\tsukihime_common\discord_tsuki.cpp', 'AP_LINUX_DISCORD', 'apply_linux_discord.py', $false),
-    @('both', 'framework\games\tsukihime_common\discord_tsuki.cpp', 'AP_DISCORD', 'discord_tsuki.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_CARGA', 'apply_native_loading.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_carga.cpp', 'AP_CARGA', 'hle_carga.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_SDL_PAD', 'apply_sdl_pad.py', $false),
-    @('both', 'framework\games\tsukihime_common\input_tsuki.cpp', 'AP_SDL_PAD', 'apply_sdl_pad.py', $false),
-    @('both', 'framework\runtime\src\platform_linux.cpp', 'AP_LINUX_INPUT', 'apply_linux_input.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_hid_tsuki.cpp', 'AP_LINUX_INPUT', 'apply_linux_input.py', $false),
-    @('both', 'framework\games\tsukihime_common\pad_sdl.cpp', 'AP_SDL_PAD', 'pad_sdl.cpp and pad_sdl.h (copy them to games\tsukihime_common)', $false),
-    @('both', 'framework\games\tsukihime_common\input_tsuki.cpp', 'AP_MOUSE_INI', 'apply_mouse_ini.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_movie.cpp', 'AP_TITLE_BG', 'apply_title_bg.py', $false),
-    @('both', 'framework\games\tsukihime_common\title_bg.cpp', 'AP_TITLE_BG', 'title_bg.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\runtime\src\hle_fs.cpp', 'AP_TITLE_MUSIC', 'apply_title_music.py', $false),
-    @('both', 'framework\games\tsukihime_common\title_bg.cpp', 'AP_TITLE_MUSIC', 'title_bg.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\games\tsukihime_common\hle_movie.cpp', 'AP_TITLE_SCOPE', 'apply_title_scope.py', $false),
-    @('both', 'framework\games\tsukihime_common\title_bg.cpp', 'AP_TITLE_SCOPE', 'title_bg.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\games\tsukihime_common\hle_movie.cpp', 'AP_TITLE_LIVE', 'apply_title_live.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.cpp', 'AP_TITLE_LIVE', 'apply_title_live.py', $false),
-    @('both', 'framework\runtime\src\platform_win.cpp', 'AP_TITLE_LIVE', 'apply_title_live.py', $false),
-    @('both', 'framework\games\tsukihime_common\title_bg.cpp', 'AP_TITLE_LIVE', 'title_bg.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\games\tsukihime_common\hle_codec.cpp', 'AP_TITLE_LIVE_OPUS', 'apply_title_live_opus.py', $false),
-    @('both', 'framework\games\tsukihime_common\title_bg.cpp', 'AP_TITLE_LIVE_OPUS', 'title_bg.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\games\tsukihime_common\hle_movie.cpp', 'AP_TITLE_FADE', 'apply_title_fade.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.cpp', 'AP_TITLE_FADE', 'apply_title_fade.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_codec.cpp', 'AP_TITLE_FADE', 'apply_title_fade.py', $false),
-    @('both', 'framework\games\tsukihime_common\title_bg.cpp', 'AP_TITLE_FADE', 'title_bg.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\games\tsukihime_common\hle_movie.cpp', 'AP_TITLE_SYNC', 'apply_title_sync.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.cpp', 'AP_TITLE_SYNC', 'apply_title_sync.py', $false),
-    @('both', 'framework\games\tsukihime_common\title_bg.cpp', 'AP_TITLE_SYNC', 'title_bg.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\runtime\src\hle_fs.cpp', 'AP_TITLE_SMOOTH', 'apply_title_smooth.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_movie.cpp', 'AP_TITLE_SMOOTH', 'apply_title_smooth.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.cpp', 'AP_TITLE_SMOOTH', 'apply_title_smooth.py', $false),
-    @('both', 'framework\runtime\src\hle_fs.cpp', 'AP_TITLE_LIVE_MUSIC', 'apply_title_live_music.py', $false),
-    @('both', 'framework\games\tsukihime_common\title_bg.cpp', 'AP_TITLE_LIVE_MUSIC', 'title_bg.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_upload.cpp', 'AP_TITLE_CLICK', 'apply_title_click.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_draw.cpp', 'AP_TITLE_CLICK', 'apply_title_click.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_hid_tsuki.cpp', 'AP_TITLE_CLICK', 'apply_title_click.py', $false),
-    @('both', 'framework\games\tsukihime_common\title_bg.cpp', 'AP_TITLE_CLICK', 'title_bg.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_draw.cpp', 'AP_MOUSE_BACK', 'apply_mouse_back.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_hid_tsuki.cpp', 'AP_MOUSE_BACK', 'apply_mouse_back.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'AP_GPU_HANG', 'apply_gpu_hang.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_present.cpp', 'AP_BAR_IMAGES', 'apply_bar_images.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_carga.cpp', 'AP_BAR_IMAGES', 'apply_bar_images.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_frames.cpp', 'AP_GPU_HANG', 'apply_gpu_hang.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_image.cpp', 'AP_STORAGE_IMAGES', 'apply_storage_images.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_pipeline.cpp', 'AP_STORAGE_IMAGES', 'apply_storage_images.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_present.cpp', 'AP_ANDROID_PRESENT', 'apply_android_present.py', $false),
-    @('both', 'framework\runtime\src\perf_hint.cpp', 'AP_ANDROID_ADPF', 'apply_android_adpf.py', $false),
-    @('both', 'framework\runtime\src\kernel.cpp', 'AP_ANDROID_ADPF', 'apply_android_adpf.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_bc.cpp', 'AP_BC_FAST', 'apply_bc_fast.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'AP_ANDROID_PRESENT', 'apply_android_present.py', $false),
-    @('both', 'framework\runtime\src\kernel.cpp', 'AP_FRAME_PROFILE', 'apply_frame_profile.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_queue.cpp', 'AP_FRAME_PROFILE', 'apply_frame_profile.py', $false),
-    @('both', 'framework\runtime\include\nx\runtime.h', 'AP_MOVIE_STREAM', 'apply_movie_stream.py', $false),
-    @('both', 'framework\runtime\src\hle_fs.cpp', 'AP_MOVIE_STREAM', 'apply_movie_stream.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.h', 'AP_MOVIE_STREAM', 'apply_movie_stream.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.cpp', 'AP_MOVIE_STREAM', 'apply_movie_stream.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_movie.cpp', 'AP_MOVIE_STREAM', 'apply_movie_stream.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.cpp', 'AP_MOVIE_HW', 'apply_movie_hw.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.cpp', 'AP_MOVIE_HW_WAIT', 'apply_movie_hw_wait.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.cpp', 'AP_MOVIE_HW_SOLO', 'apply_movie_hw_solo.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.cpp', 'AP_MOVIE_AUDIO_QUEUE', 'apply_movie_audio_queue.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.cpp', 'AP_MOVIE_AUDIO_DEFAULT', 'apply_movie_audio_default_pc.py', $false),
-    @('both', 'framework\games\tsukihime_common\movie_core.cpp', 'AP_MOVIE_CONV_THREADS', 'apply_movie_conv_threads.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'AP_VK_REQ', 'apply_vk_requirements.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'AP_VK_FAIL', 'apply_vk_fail.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'AP_VK11', 'apply_vk11.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'AP_VK_GIPA', 'apply_android_vk_gipa.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'AP_VK_E3', 'apply_vk_e3.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_sampler.cpp', 'AP_VK_E3', 'apply_vk_e3.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_image.cpp', 'AP_VK_E3', 'apply_vk_e3.py', $false),
-    @('both', 'framework\runtime\src\hle_fs.cpp', 'AP_ROMFS_MODS', 'apply_romfs_mods.py', $false),
-    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_ROMFS_MODS', 'apply_romfs_mods.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_objects.cpp', 'AP_PACKAGED_LAYOUT', 'apply_packaged_layout.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_draw.cpp', 'AP_FEEDBACK_COPY', 'apply_feedback_copy.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_pipeline.cpp', 'AP_FEEDBACK_COPY', 'apply_feedback_copy.py', $false),
-    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_PACKAGED_LAYOUT', 'apply_packaged_layout.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_upload.cpp', 'AP_BC_STAGING', 'apply_bc_staging.py', $false),
-    @('both', 'framework\games\tsukihime_common\hud_glyphs.cpp', 'AP_HUD_GLYPHS', 'hud_glyphs.cpp and hud_glyphs.h (in the repo)', $false),
-    @('both', 'framework\runtime\src\platform.h', 'AP_ANDROID_KEYBOARD', 'apply_android_keyboard.py', $false),
-    @('both', 'framework\runtime\src\platform_android_input.cpp', 'AP_ANDROID_KEYBOARD', 'apply_android_keyboard.py', $false),
-    @('both', 'framework\games\tsukihime_common\input_tsuki.cpp', 'AP_ANDROID_KEYBOARD', 'apply_android_keyboard.py', $false),
-    @('both', 'framework\games\tsukihime_common\input_tsuki.h', 'AP_ANDROID_KEYBOARD', 'apply_android_keyboard.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_hid_tsuki.cpp', 'AP_ANDROID_KEYBOARD', 'apply_android_keyboard.py', $false),
-    @('both', 'framework\games\tsukihime_common\hud_android.cpp', 'AP_ANDROID_KEYBOARD', 'apply_android_keyboard.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_upload.cpp', 'AP_HUD_GLYPHS', 'apply_hud_glyphs.py', $false),
-    @('both', 'framework\runtime\src\platform.h', 'AP_TOUCH_MENU', 'apply_touch_menu.py', $false),
-    @('both', 'framework\runtime\src\platform_android.cpp', 'AP_TOUCH_MENU', 'apply_touch_menu.py', $false),
-    @('both', 'framework\runtime\src\platform_android_input.cpp', 'AP_TOUCH_MENU', 'apply_touch_menu.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_present.cpp', 'AP_TOUCH_MENU', 'apply_touch_menu.py', $false),
-    @('both', 'framework\games\tsukihime_common\hle_hid_tsuki.cpp', 'AP_TOUCH_MENU', 'apply_touch_menu.py', $false),
-    @('both', 'framework\games\tsukihime_common\touch_menu_tsuki.cpp', 'AP_TOUCH_MENU', 'touch_menu_tsuki.cpp and touch_menu_tsuki.h (copy them to games\tsukihime_common)', $false),
-    @('both', 'framework\games\tsukihime_common\input_tsuki.cpp', 'AP_HUD_GLYPHS', 'apply_hud_glyphs.py', $false),
-    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_HUD_GLYPHS', 'apply_hud_glyphs.py', $false),
-    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_FFMPEG_PREBUILT', 'apply_ffmpeg_prebuilt.py', $false),
-    @('both', 'tools\install_requirements.ps1', 'AP_FFMPEG_PREBUILT', 'apply_ffmpeg_prebuilt.py', $false),
-    @('both', 'tools\install_requirements.ps1', 'AP_INSTALL_YES', 'apply_install_yes.py', $false),
-    @('both', 'tools\recomp_tsukihime.ps1', 'AP_LINUX_TARGET', 'apply_linux_target.py', $false),
-    @('both', 'tools\install_requirements.ps1', 'AP_LINUX_TARGET', 'apply_linux_target.py', $false),
-    @('both', 'tools\linux\install_requirements_linux.ps1', 'AP_LINUX_TARGET', 'apply_linux_target.py', $false),
-    @('both', 'tools\dev_env.ps1', 'AP_LINUX_TARGET', 'apply_linux_target.py', $false),
-    @('both', 'framework\runtime\src\hle_fs.cpp', 'AP_ROMFS_DIRECT', 'apply_romfs_direct.py', $false),
-    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_ROMFS_DIRECT', 'apply_romfs_direct.py', $false),
-    @('both', 'framework\games\tsukihime_common\romfs_direct.cpp', 'AP_ROMFS_DIRECT', 'romfs_direct.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\runtime\src\platform_win.cpp', 'AP_CONFIG_ENV', 'apply_config_env.py', $false),
-    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_CONFIG_ENV', 'apply_config_env.py', $false),
-    @('both', 'tools\internal\romfs_source.py', 'AP_ROMFS_DIRECT', 'romfs_source.py (copy it to tools\internal)', $false),
-    @('both', 'tools\internal\mods_nsp.py', 'AP_ROMFS_DIRECT', 'apply_romfs_direct.py', $false),
-    @('both', 'tools\internal\mods_nsp.py', 'AP_MOD_RECIPES', 'apply_mod_recipes.py', $false),
-    @('both', 'framework\runtime\src\hle_fs.cpp', 'AP_MOD_RECIPES', 'apply_mod_recipes.py', $false),
-    @('both', 'framework\games\tsukihime_common\romfs_direct.cpp', 'AP_MOD_RECIPES', 'apply_mod_recipes.py', $false),
-    @('both', 'framework\games\tsukihime_common\romfs_direct.cpp', 'AP_ANDROID_ROMFS', 'apply_android_romfs.py', $false),
-    @('both', 'framework\games\tsukihime_common\romfs_direct.cpp', 'AP_ANY_CONTAINER', 'apply_any_container.py', $false),
-    @('both', 'tools\internal\romfs_source.py', 'AP_ANY_CONTAINER', 'apply_any_container.py', $false),
-    @('both', 'framework\runtime\src\platform.h', 'AP_ANDROID_HUD', 'apply_android_hud.py', $false),
-    @('both', 'framework\runtime\src\platform_android_input.cpp', 'AP_ANDROID_HUD', 'apply_android_hud.py', $false),
-    @('both', 'framework\runtime\src\platform_android.cpp', 'AP_FRAME_RATE', 'apply_android_frame_rate.py', $false),
-    @('both', 'framework\runtime\src\nvn\nvn_draw.cpp', 'AP_SHADER_CENSUS', 'apply_shader_census.py', $false),
-    @('both', 'framework\games\tsukihime_common\hud_android.cpp', 'AP_ANDROID_HUD', 'hud_android.cpp (copy it to games\tsukihime_common)', $false),
-    @('both', 'framework\runtime\src\platform_android.cpp', 'AP_PRESENT_SCALE', 'apply_present_scale.py', $false),
-    @('both', 'framework\runtime\src\platform_android_input.cpp', 'AP_PRESENT_SCALE', 'apply_present_scale.py', $false),
-    @('both', 'tools\hud\build_hud_assets.py', 'AP_ROMFS_DIRECT', 'apply_romfs_direct.py', $false),
-    @('both', 'tools\linux\install_requirements_linux.sh', 'AP_LINUX_PREFLIGHT', 'apply_linux_preflight.py', $false),
-    @('both', 'tools\linux\recomp_linux.sh', 'AP_LINUX_PREFLIGHT', 'apply_linux_preflight.py', $false),
-    @('both', 'framework\CMakeLists.txt', 'AP_LINUX_PREFLIGHT', 'apply_linux_preflight.py', $false),
-    @('both', 'tools\linux\install_requirements_linux.sh', 'AP_LINUX_VULKAN', 'apply_linux_vulkan.py', $false),
-    @('both', 'tools\recomp_tsukihime.ps1', 'AP_FIND_INPUTS', 'apply_find_inputs.py', $false),
-    @('both', 'tools\recomp_tsukihime.ps1', 'AP_CACHE_MOVED', 'apply_cache_moved.py', $false),
-    @('japan', 'tools\internal\regen_tsuki.ps1', 'AP_CACHE_MOVED', 'apply_cache_moved.py', $false),
-    @('global', 'tools\internal\regen_tsuki_global.ps1', 'AP_CACHE_MOVED', 'apply_cache_moved.py', $false),
-    @('japan', 'framework\games\tsukihime\game.cmake', 'tsukihime_common/tsukihime_common.cmake', 'games\tsukihime_common (shared code, in the repo)', $false),
-    @('japan', 'framework\games\tsukihime\game.cmake', 'NX_DEFAULT_ORIGIN_LOWER_LEFT', 'apply_origin_default.py', $false),
-    @('japan', 'framework\games\tsukihime\game.cmake', 'NX_FIXED_ASPECT', 'apply_aspect.py', $false),
-    @('japan', 'framework\games\tsukihime\game.cmake', 'AP_LANG_DEFAULT', 'apply_game_language.py', $false),
-    @('japan', 'framework\games\tsukihime\game.cmake', 'NX_DATA_ROOT_EXE', 'apply_data_root_exe.py', $false),
-    @('japan', 'framework\games\tsukihime\game.cpp', '"../../../data/tsuki",', 'apply_data_root_exe.py', $false),
-    @('japan', 'tools\internal\regen_tsuki.ps1', 'NX_RECOMP_JT_LSR', 'original regen_tsuki.ps1', $false),
-    @('japan', 'tools\internal\regen_tsuki.ps1', 'NX_RECOMP_JT_MOV', 'regen_tsuki.ps1 of the updates\ change (tools\internal)', $false),
-    @('japan', 'framework\games\tsukihime\game.cmake', 'AP_VK_REQ', 'apply_vk_requirements.py', $false),
-    @('global', 'framework\games\tsukihime_global\game.cmake', 'AP_VK_REQ', 'apply_vk_requirements.py', $true),
-    @('global', 'framework\recomp\emit.py', '_JT_FUERA = ', 'apply_jt_outside.py', $false),
-    @('global', 'framework\recomp\nso.py', '_RELR = ', 'apply_relr.py', $false),
-    @('both', 'framework\recomp\analysis.py', '_JT_MOV = ', 'apply_jt_mov.py', $false),
-    @('global', 'framework\runtime\src\main.cpp', 'AP_DT_INIT', 'apply_dt_init.py', $false),
-    @('global', 'framework\games\tsukihime_global\game.cmake', 'tsukihime_common/tsukihime_common.cmake', 'create_tsukihime_global.ps1', $true),
-    @('global', 'framework\games\tsukihime_global\game.cmake', 'AP_DT_INIT', 'apply_dt_init.py', $true),
-    @('global', 'framework\games\tsukihime_global\game.cmake', 'AP_LANG_DEFAULT', 'apply_game_language.py', $true),
-    @('global', 'framework\games\tsukihime_global\game.cmake', 'NX_DEFAULT_ORIGIN_LOWER_LEFT', 'create_tsukihime_global.ps1', $true),
-    @('global', 'framework\games\tsukihime_global\game.cmake', 'NX_DATA_ROOT_EXE', 'apply_data_root_exe.py', $true),
-    @('global', 'framework\games\tsukihime_global\game.cpp', '"../../../data/tsuki_global",', 'apply_data_root_exe.py', $true),
-    @('global', 'tools\internal\regen_tsuki_global.ps1', 'AP_JT_FUERA', 'apply_jt_outside.py', $true),
-    @('both', 'framework\runtime\src\platform_linux.cpp', 'AP_LINUX_AUDIO_OPT', 'apply_linux_audio_opt.py', $false),
-    @('global', 'tools\internal\regen_tsuki_global.ps1', 'AP_RELR', 'apply_relr.py', $true),
-    @('both', 'tools\recomp_tsukihime.ps1', 'AP_LINUX_INSTALL', 'apply_linux_install.py', $false),
-    @('both', 'tools\recomp_tsukihime.ps1', 'AP_VENV_AUTO', 'apply_venv_auto.py', $false),
-    @('both', 'tools\recomp_tsukihime.ps1', 'AP_NO_FORMAT_PREF', 'apply_no_format_pref.py', $false),
-    @('both', 'tools\recomp_tsukihime.ps1', 'AP_VENV_HEAL', 'apply_venv_heal.py', $false),
-    @('global', 'tools\internal\regen_tsuki_global.ps1', 'AP_JT_MOV', 'apply_jt_mov.py', $true)
+# Tree check. The framework in this repository already carries every change that used to be applied by the
+# patchers, so nothing is applied here. These rows only catch a tree that does not match the scripts, for example a
+# framework folder copied from somewhere else.
+# Fields are edition, file, text that must be inside it and Created. Edition is both, japan or global.
+# Created is true for a file made by step 4, checked after that step.
+$TreeChecks = @(
+    @('both', 'framework\recomp\analysis.py', '_JT_LSR = ', $false),
+    @('both', 'framework\recomp\analysis.py', '_JT_MOV = ', $false),
+    @('both', 'framework\runtime\src\kernel.cpp', 'CancelSynchronization that arrived before', $false),
+    @('both', 'framework\runtime\src\nvn\nvn_draw_state.cpp', 'stage_program', $false),
+    @('both', 'framework\runtime\src\nvn\nvn_copy.cpp', 'apply_clear_texture', $false),
+    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'origin_lower_left', $false),
+    @('both', 'framework\runtime\src\nvn\nvn_vk.cpp', 'AP_VK11', $false),
+    @('both', 'framework\runtime\src\hle_audio.cpp', 'OpenDefaultAudioOutNoEvent', $false),
+    @('both', 'framework\runtime\src\hle_hid.cpp', 'AP_MOUSE', $false),
+    @('both', 'framework\runtime\src\hle_fs.cpp', 'AP_ROMFS_MODS', $false),
+    @('both', 'framework\games\tsukihime_common\tsukihime_common.cmake', 'AP_ANDROID_BUILD', $false),
+    @('both', 'framework\games\tsukihime_common\hle_movie.cpp', 'AP_TITLE_BG', $false),
+    @('both', 'framework\games\tsukihime_common\hle_codec.cpp', 'AP_TITLE_LIVE_OPUS', $false),
+    @('both', 'framework\games\tsukihime_common\romfs_direct.cpp', 'AP_ROMFS_DIRECT', $false),
+    @('both', 'tools\internal\romfs_source.py', 'AP_ROMFS_DIRECT', $false),
+    @('both', 'tools\internal\mods_nsp.py', 'AP_MOD_RECIPES', $false),
+    @('japan', 'tools\internal\regen_tsuki.ps1', 'AP_RECOMP_HOOKS', $false),
+    @('japan', 'framework\games\tsukihime\game.cmake', 'NX_FIXED_ASPECT', $false),
+    @('global', 'framework\games\tsukihime_global\game.cmake', 'AP_ANDROID_BUILD', $true),
+    @('global', 'framework\games\tsukihime_global\game.cmake', 'AP_VK_REQ', $true),
+    @('global', 'framework\games\tsukihime_global\game.cmake', 'tsukihime_common/tsukihime_common.cmake', $true),
+    @('global', 'framework\games\tsukihime_global\game.cmake', 'AP_DT_INIT', $true),
+    @('global', 'framework\games\tsukihime_global\game.cmake', 'AP_LANG_DEFAULT', $true),
+    @('global', 'framework\games\tsukihime_global\game.cmake', 'NX_DEFAULT_ORIGIN_LOWER_LEFT', $true),
+    @('global', 'framework\games\tsukihime_global\game.cmake', 'NX_DATA_ROOT_EXE', $true),
+    @('global', 'framework\games\tsukihime_global\game.cpp', '"../../../data/tsuki_global",', $true),
+    @('global', 'tools\internal\regen_tsuki_global.ps1', 'AP_JT_FUERA', $true),
+    @('global', 'tools\internal\regen_tsuki_global.ps1', 'AP_RELR', $true),
+    @('global', 'tools\internal\regen_tsuki_global.ps1', 'AP_JT_MOV', $true)
 )
 
 # ---------------------------------------------------------------------------------------------- paths
@@ -560,19 +377,18 @@ function SetAside([string]$p) {
     return $a
 }
 
-function CheckMarkers([bool]$afterStructure) {
+function CheckTree([bool]$afterStructure) {
     $missing = @()
-    foreach ($m in $Markers) {
+    foreach ($m in $TreeChecks) {
         if ($m[0] -ne 'both' -and $m[0] -ne $Edition) { continue }
-        if ($m[4] -and -not $afterStructure) { continue }
-        if (-not $m[4] -and $afterStructure) { continue }
+        if ($m[3] -ne $afterStructure) { continue }
         $p = InRoot $m[1]
-        if (-not (Test-Path -LiteralPath $p)) { $missing += "  $($m[1]) does not exist ($($m[3]))"; continue }
-        if (-not (ReadText $p).Contains($m[2])) { $missing += "  $($m[1]) without '$($m[2])': missing $($m[3])" }
+        if (-not (Test-Path -LiteralPath $p)) { $missing += "  $($m[1]) does not exist"; continue }
+        if (-not (ReadText $p).Contains($m[2])) { $missing += "  $($m[1]) does not contain '$($m[2])'" }
     }
-    if ($missing.Count) { Fail ("patches missing in the framework (this script does not apply them):`n" + ($missing -join "`n")) }
-    $n = @($Markers | Where-Object { ($_[0] -eq 'both' -or $_[0] -eq $Edition) -and ($_[4] -eq $afterStructure) }).Count
-    Info "markers OK ($n)"
+    if ($missing.Count) { Fail ("the framework tree does not match this script, copy the repository again and do not mix folders from different versions:`n" + ($missing -join "`n")) }
+    $n = @($TreeChecks | Where-Object { ($_[0] -eq 'both' -or $_[0] -eq $Edition) -and ($_[3] -eq $afterStructure) }).Count
+    Info "tree OK ($n)"
 }
 
 function GenComplete {
@@ -711,7 +527,7 @@ function Step0 {
     }
     Info "tools OK (python, nso2bin, containers/exefs_shaders, harness, cmake)"
 
-    CheckMarkers $false
+    CheckTree $false
 
     if ($From -le 2 -and $To -ge 1 -and (ExtractedOk) -and -not $Replace -and -not $TrimXci) {
         if ($Extract) { Info 'exefs and romfs already extracted: the .xci/.nsp and the keys are not needed (-Replace to extract again)' }
@@ -1145,7 +961,7 @@ function Step4 {
         }
         Info 'games\tsukihime present'
     }
-    CheckMarkers $true
+    CheckTree $true
 }
 
 function Step5 {

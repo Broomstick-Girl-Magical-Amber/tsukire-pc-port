@@ -1,4 +1,4 @@
-// Maxwell block-linear -> linear (docs/nvn/TILING.md).
+// Maxwell block-linear -> linear.
 //
 // Inside a GOB (64 bytes x 8 rows) the byte at (x, y) sits at
 //   (x / 32) * 256 + (y / 2) * 64 + ((x / 16) % 2) * 32 + (y % 2) * 16 + x % 16

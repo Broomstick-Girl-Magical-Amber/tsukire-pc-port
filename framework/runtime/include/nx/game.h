@@ -7,8 +7,8 @@
 namespace nx::game {
 
 struct Info {
-    const char* id;               // lowercase: CMake target, library, executable, log tag ("hades")
-    const char* title;            // for the player: window title, Android data folder ("Hades")
+    const char* id;               // lowercase: CMake target, library, executable, log tag ("tsukihime")
+    const char* title;            // for the player: window title, Android data folder ("Tsukihime")
     uint64_t program_id;          // svcGetInfo(ProgramId)
     const char* android_package;  // the APK's package (games/<game>/AndroidManifest.xml)
     const char* pc_data_root;     // PC: where analysis/ and extract/ are ("private/<game>")
@@ -16,11 +16,11 @@ struct Info {
     // region; svcGetInfo(SystemResourceSizeTotal) reports it.
     uint64_t system_resource_size = 0;
     // NVN driver's format table in sdk (nvn_texture_layout.cpp): its offset and entry count depend on the SDK
-    // version. 0 = the Super Mario Bros. Wonder values (SDK 16.2: 0xd34198, 0xd0 entries).
+    // version. 0 = the SDK 16.2 values (SDK 16.2: 0xd34198, 0xd0 entries).
     uint64_t nvn_format_table = 0;
     uint32_t nvn_format_count = 0;
     // AudioRenderSystem's execution mode field (hle_audio.cpp); the rendering device is the next word.
-    // 0 = the Super Mario Bros. Wonder value (SDK 16.2: 0x2d0). SDK 11.4: 0x2b8.
+    // 0 = the SDK 16.2 value (SDK 16.2: 0x2d0). SDK 11.4: 0x2b8.
     uint32_t audio_execution_mode_offset = 0;
 };
 extern const Info kInfo;

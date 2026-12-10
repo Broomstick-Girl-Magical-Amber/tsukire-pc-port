@@ -1,4 +1,4 @@
-// NVN queues, command buffers, windows and syncs (docs/NVN.md, N3). Synchronously every command completes at
+// NVN queues, command buffers, windows and syncs. Synchronously every command completes at
 // submit: fences are signaled right away, the window hands out its textures in turn, and presents are counted. With
 // NX_ASYNC_GPU a fence is the submit it follows, and waiting for it waits for that submit (nvn_frames.cpp). With
 // NX_PIPELINED the GPU work is in flight when a submit returns but its compute results are in guest memory, so
@@ -38,7 +38,7 @@ namespace nx::nvn {
 // Submits the game made and submits whose replay (and GPU work, write-backs) finished. The game records the next frame
 // on one thread while another submits the last one, and our replay runs inside nvnQueueSubmitCommands: a fence the
 // game waits on must not pass before the submits it follows were replayed, or the game rewrites the next frame's
-// vertex and uniform data while this one is still read (the horizon band, exploded meshes, DEBUG.md #59).
+// vertex and uniform data while this one is still read (the horizon band, exploded meshes).
 // NX_SYNC_LOOSE=1: the old behaviour (fences passed at once).
 namespace {
 // NX_TRACE_TIMELINE=<present>: from that present on, the queue events (submit, replay, sync wait, present) of 8 frames
@@ -75,7 +75,7 @@ void submit_done() {
     g_sub_cv.notify_all();
 }
 
-// Where the game waits for the replay (docs/nvn/android-perf/PHASE3.md I1): calls, the ones that blocked and for how
+// Where the game waits for the replay: calls, the ones that blocked and for how
 // long, per 600 presents; frame_ns is this main-thread frame's blocked time, for the hitch lines (frame_time_probe).
 struct WaitSite {
     const char* name;
@@ -376,12 +376,12 @@ static void cpu_log_tick() {}
 // Wonder's sead::GameFramework::procFrame_ override (main+e15ec) picks the interval every frame from the main
 // thread's last frame time, fw[0x118] (GetSystemTick ticks from the end of the previous present wait to the end of
 // this frame's calc and draw recording): 2 when it reaches 15.83 ms, locked after 3 slow frames, back to 1 after 15
-// fast ones (docs/nvn/DEBUG.md #43). From that call site (lr main+e16ac, x19 = the framework): a histogram of that
+// fast ones. From that call site (lr main+e16ac, x19 = the framework): a histogram of that
 // time every 600 frames, and NX_MAX_INTERVAL=1 clamps the game's own maximum to 1 (fields 0x24c/0x264/0x268).
 void frame_time_probe(CPU& c) {
     const LoadedModule* m = module_at(c.x[30]);
     if (!m || c.x[30] - m->base != 0xe16ac || !c.x[19]) return;
-    plat::perf_hint_thread();  // the game's main thread makes the frame too (ADPF, PLAN.md R2)
+    plat::perf_hint_thread();  // the game's main thread makes the frame too (ADPF)
     plat::frame_thread_tick(1);
     {
         static thread_local bool marked = false;
@@ -443,8 +443,8 @@ void frame_time_probe(CPU& c) {
     if (cpulog) cpu_log_tick();
     static uint64_t bins[5] = {}, frames = 0;
     double ms = double(ld<uint64_t>(c.x[19] + 0x118)) / 19200.0;
-    // A main-thread frame over 33 ms: what it waited on (PHASE3.md I1), its CPU time, faults and switches since the
-    // last call, and how much of it a memory-guard read covered (PHASE4.md H0). NX_HITCH_LINES lines at most (300).
+    // A main-thread frame over 33 ms: what it waited on, its CPU time, faults and switches since the
+    // last call, and how much of it a memory-guard read covered. NX_HITCH_LINES lines at most (300).
     static int hitches = 0;
     static const int max_hitches = std::getenv("NX_HITCH_LINES") ? std::atoi(std::getenv("NX_HITCH_LINES")) : 300;
     static uint64_t cpu_prev = 0;

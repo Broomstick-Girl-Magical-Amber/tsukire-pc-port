@@ -1,5 +1,5 @@
 // SPIR-V reflection of the offline-translated shaders, and the translator harness's resource records
-// (nvn_shaders.h, docs/nvn/TRANSLATOR.md "Runtime side"). Split from nvn_shaders.cpp (700-line rule); the naming
+// (nvn_shaders.h). Split from nvn_shaders.cpp (700-line rule); the naming
 // rules it reads are described at the top of that file.
 #include "nvn_shaders.h"
 
@@ -82,7 +82,7 @@ bool parse_uint(std::string_view s, int base, int& out) {
 // the harness's StaticGpuAccessor gives the same numbers).
 int stage_slot(ShaderStage s) { return s == ShaderStage::Fragment ? 1 : 0; }
 
-// The storage buffer descriptors NVN keeps in c[0] (TRANSLATOR.md, bank table): graphics stage i at
+// The storage buffer descriptors NVN keeps in c[0]: graphics stage i at
 // 0x110 + 0x100 * i + 0x10 * n (vertex i = 0, fragment i = 4); compute uniform blocks at 0x210 + 0x10 * n and
 // storage buffers at 0x310 + 0x10 * n.
 void set_c0_offset(NvnMeaning& m, ShaderStage stage, int byte_offset) {

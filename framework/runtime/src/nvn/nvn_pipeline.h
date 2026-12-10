@@ -1,4 +1,4 @@
-// Pipelines and the resources draws read (docs/NVN.md, N4-N6): shader modules, descriptor-set and pipeline
+// Pipelines and the resources draws read: shader modules, descriptor-set and pipeline
 // layouts, graphics pipelines keyed by their state, samplers, and sampled textures (untiled and uploaded on first
 // use). Used by nvn_draw.cpp, under the GPU lock.
 #pragma once

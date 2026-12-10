@@ -892,13 +892,13 @@ def cmd_options(a, shown, tsv):
             if running_editions():
                 tsv_out(tsv, "note", "The game is open: changes apply the next time it starts.")
             if not exe_reads_config(shown):
-                tsv_out(tsv, "warn", "This build does not read config.txt yet: apply tools/patches/apply_linux_platform.py and recompile.")
+                tsv_out(tsv, "warn", "This build does not read config.txt yet: recompile the game with this version of the port.")
             for name, var, hlp, accepts in OPTIONS:
                 tsv_out(tsv, "option", name, option_value(cfg, name), "set" if config_get(cfg, var) else "default", var, hlp, accepts)
             return
         print("File: %s%s" % (rel(cfg.path), "" if cfg.exists else " (not created yet: the defaults apply)"))
         if not exe_reads_config(shown):
-            print("WARNING: this build does not read config.txt yet: apply tools/patches/apply_linux_platform.py and recompile.")
+            print("WARNING: this build does not read config.txt yet: recompile the game with this version of the port.")
         for name, var, hlp, accepts in OPTIONS:
             v = option_value(cfg, name)
             print("  %-13s %-12s %s%s [%s]" % (name, v, "" if config_get(cfg, var) else "(default) ", hlp, accepts))

@@ -9,11 +9,9 @@ This project is an independent, unofficial, non-commercial fan port. It is not a
 
 ## Third-party components
 
-- **framework/** is a fork of SuperMarioWonderRecomp by BelmanteGu, MIT License. Its license text is kept in framework/LICENSE and its copyright notice must stay with any copy of that code. The Wonder-specific launcher art and icons were removed from the fork.
+- **framework/** is a fork of SuperMarioWonderRecomp by BelmanteGu, MIT License. Its license text is kept in framework/LICENSE and its copyright notice must stay with any copy of that code. The launcher art and icons of that project were removed from the fork.
 - **Noto Sans JP** (resources/fonts): SIL Open Font License 1.1, license text next to the font files.
-- **Fredoka and Fredoka SemiBold** (framework/android/wonder/assets/fonts): SIL Open Font License 1.1, license text in framework/android/wonder/assets/licenses.
-- **lucide icons** (framework/android/wonder/res/drawable, vector XML): license text in framework/android/wonder/assets/licenses.
-- Other libraries pulled in by the build keep their own licenses (see framework/docs and the license files of each dependency).
+- Other libraries pulled in by the build keep their own licenses (see the license files of each dependency).
 
 ## Artwork
 

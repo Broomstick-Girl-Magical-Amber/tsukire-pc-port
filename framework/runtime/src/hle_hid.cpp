@@ -105,7 +105,7 @@ void GetNpadState(CPU& c) {
 // GetNpadStates(State* out, int count, const u32& id) -> number written: the newest first. One sample: the current
 // one for player 1's full-key style, a not-connected one otherwise.
 // GetNpadStates(State* out, int count, const u32& id) -> number written, newest first. Like the real hid, a history:
-// Wonder ignores the return value and reads all 16 entries it asks for, telling new samples by their sampling
+// The game ignores the return value and reads all 16 entries it asks for, telling new samples by their sampling
 // numbers, so every call adds a sample and returns up to 16 of the latest (older entries stay as they were).
 void GetNpadStatesFullKey(CPU& c) {
     {
@@ -222,7 +222,7 @@ NX_HLE("_ZN2nn3hid25GetVibrationDeviceHandlesEPNS0_21VibrationDeviceHandleEiRKjN
 NX_HLE("_ZN2nn3hid25InitializeVibrationDeviceERKNS0_21VibrationDeviceHandleE", noop);
 NX_HLE("_ZN2nn3hid22GetVibrationDeviceInfoEPNS0_19VibrationDeviceInfoERKNS0_21VibrationDeviceHandleE", noop);
 NX_HLE("_ZN2nn3hid21ShowControllerSupportEPNS0_27ControllerSupportResultInfoERKNS0_20ControllerSupportArgE", ShowControllerSupport);
-// SDK 16 (Super Mario Bros. Wonder)
+// SDK 16
 NX_HLE("_ZN2nn3hid13GetNpadStatesEPNS0_16NpadFullKeyStateEiRKj", GetNpadStatesFullKey);
 NX_HLE("_ZN2nn3hid13GetNpadStatesEPNS0_16NpadJoyDualStateEiRKj", GetNpadStatesOther);
 NX_HLE("_ZN2nn3hid13GetNpadStatesEPNS0_16NpadJoyLeftStateEiRKj", GetNpadStatesOther);

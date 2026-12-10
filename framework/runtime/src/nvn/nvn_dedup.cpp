@@ -1,4 +1,4 @@
-// Per-submit upload reuse (docs/nvn/DEBUG.md #30). A draw's buffers are copied from guest memory into the upload
+// Per-submit upload reuse. A draw's buffers are copied from guest memory into the upload
 // ring when it is replayed; the same camera block, scene constants and vertex buffers were copied again for every
 // draw that bound them (~130 KB per draw, 50-70 MB per frame). Within one submit guest memory only changes through
 // inline uniform updates (UpdateUniformBuffer, which invalidates what it overlaps) and compute results (ranges a
@@ -82,7 +82,7 @@ void dedup_invalidate(const uint8_t* p, uint64_t size) {
     }
 }
 
-// c[0], the NVN driver's constants, as far as shaders read them (docs/nvn/TRANSLATOR.md): buffer descriptors
+// c[0], the NVN driver's constants, as far as shaders read them: buffer descriptors
 // {u64 GPU address; u32 size} of what is bound, which compute shaders search to find the buffer an address falls in
 // (they wrote garbage with a zero table), and the maximum point size.
 std::array<uint8_t, 0x1000> driver_constants(ShaderStage stage, int st) {

@@ -37,7 +37,7 @@
 #
 # After: keys in <root>\data\prod.keys and the .xci/.nsp of each edition in <root>\ (which one is which does not matter).
 # Rules: does not read, copy or print prod.keys (it only checks whether the file exists); does not download dumps or
-# anything of the game; does not modify the framework or Wonder (it creates the venv, extracts ryubing into private\ and
+# anything of the game; does not modify the framework (it creates the venv, extracts ryubing into private\ and
 # builds the harness, which leaves its output in private\build). What is installed with a version that does not meet
 # the rule is reported and not replaced without asking (-NonInteractive: does not ask and fails).
 # Log in <root>\_prepare\install_requirements_<date>.log.
@@ -1317,7 +1317,7 @@ function Step11 {
 
 # ---------------------------------------------------------------------------------------------- main
 # ---------------------------------------------------------------------------------------------- AP_INSTALL_FLOW
-# Step timing and the -Recomp flow (see tools/patches/apply_install_flow.py).
+# Step timing and the -Recomp flow.
 $script:Times = New-Object System.Collections.ArrayList
 $script:InRecomp = ''
 $script:RecompBuilt = @()

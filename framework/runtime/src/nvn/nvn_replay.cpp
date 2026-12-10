@@ -13,7 +13,7 @@ namespace nx::nvn {
 using namespace nx::vk;
 
 namespace {
-// The lists called during one submit, by handle (PHASE4.md C5): command_list() takes a mutex and walks a map, and a
+// The lists called during one submit, by handle: command_list takes a mutex and walks a map, and a
 // course frame calls hundreds of lists, each looked up twice (the dispatch count, then the replay). The first lookup
 // of a handle in a submit is kept for the rest of it: a list re-recorded meanwhile on the game's recording thread
 // is not mixed into a submit already being replayed. NX_CALL_TABLE=0: every call looks up.
@@ -38,7 +38,7 @@ std::shared_ptr<CmdList> submit_command_list(uint64_t handle) {
 void replay_list(VkCommandBuffer cb, Targets& st, const CmdList& list, int depth) {
     if (skin_lists_on()) skin_list_replayed(list, depth);
     for (const Cmd& c : list.cmds) {
-        cb = frame_chunk(cb, replay::g_stats.done, pass_open());  // part of the submit queued early (PLAN.md R1)
+        cb = frame_chunk(cb, replay::g_stats.done, pass_open());  // part of the submit queued early
         // NX_TRACE_CMDS=<first draw>: the ops replayed from that draw on (20000), with n, mask and a[0].
         static const char* tc = std::getenv("NX_TRACE_CMDS");
         static const uint64_t tc_from = tc ? std::strtoull(tc, nullptr, 10) : 0;

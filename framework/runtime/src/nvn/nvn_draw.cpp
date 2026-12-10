@@ -1,4 +1,4 @@
-// Draws (docs/NVN.md, N6): replays the bind, state and draw commands of nvn_state.cpp into Vulkan. Everything a draw
+// Draws: replays the bind, state and draw commands of nvn_state.cpp into Vulkan. Everything a draw
 // reads from guest memory (vertices, indices, uniform and storage buffers, textures) is copied at replay time into
 // the submit's upload buffer: the replay runs right when the game submits and is waited for, so the memory holds
 // what the GPU would have read. Render targets become a dynamic-rendering pass, begun at the first draw and ended
@@ -58,7 +58,7 @@ uint64_t g_pass_serial = 0, g_vertex_visible_at = 0;  // pass ends so far; the s
 uint64_t g_vertex_barriers = 0;
 
 // Off by default (NX_PASS_BARRIER_NARROW=1 turns it on): the first S23 run with it showed a black band over the course
-// background in 2 of 28 frames (phone_n6def, 15000 and 16200), a timing-dependent hazard of the DEBUG-2 #71 class.
+// background in 2 of 28 frames (phone_n6def, 15000 and 16200), a timing-dependent hazard.
 bool narrow_pass_barrier() {
     static const bool on = std::getenv("NX_PASS_BARRIER_NARROW") != nullptr;
     return on;
@@ -132,7 +132,7 @@ void set_dynamic(VkCommandBuffer cb, const VkViewport& vp, const VkRect2D& sc) {
 void begin_rendering(VkCommandBuffer cb, const Targets& t) {
     if (clears_pending_other(t)) clears_flush(cb);  // other targets' clears first, in order
     // An image never written (layout UNDEFINED) has nothing to load: loadOp CLEAR to zero, not a LOAD of whatever
-    // the memory held (G3, docs/nvn/DEBUG.md #50); a pending clear still wins (clears_apply). Env: bisecting.
+    // the memory held (G3); a pending clear still wins (clears_apply). Env: bisecting.
     static const bool load_undefined = std::getenv("NX_UNDEFINED_LOAD") != nullptr;
     uint32_t fresh = 0;  // bit c colour c, bit 8 depth: begun cleared to 0 (depth 0, stencil 0)
     VkRenderingAttachmentInfo colors[8]{};
@@ -637,7 +637,7 @@ bool draw(VkCommandBuffer cb, const Targets& t, uint32_t mode, bool indexed, con
     // A pass that neither tests nor writes depth but keeps its depth image bound while sampling that same image (the
     // world map's depth-to-colour linearization, fs 0aa56d1b): on Metal the image is then attached and read in one
     // encoder, which is undefined, and the copy came out 0 everywhere; the composite then took the player for
-    // occluded (a flat silhouette, issue #50; DEBUG-2.md #67). The depth is unused: the pass runs without it.
+    // occluded (a flat silhouette, issue #50). The depth is unused: the pass runs without it.
     // NX_KEEP_SAMPLED_DEPTH=1: as before.
     Targets detached;
     const Targets& tt = [&]() -> const Targets& {
@@ -987,8 +987,8 @@ void pass_end_only(VkCommandBuffer cb, int reason) {
     // What the pass wrote is read by what follows (sampled, copied, loaded by the next pass), and what it sampled may
     // be rendered over next. The images stay GENERAL, so transition() records no barrier. Metal (MoltenVK) and the
     // Intel driver ordered passes anyway; NVIDIA overlaps them, and later passes read half-written tiles: the course
-    // HUD in blocks (DEBUG-2 #71). NX_NO_PASS_BARRIER=1: none, as before (bisecting).
-    // Narrow (PHASE4.md G4; NX_PASS_BARRIER_NARROW=1): the later stages only, so the next pass's vertex work and
+    // HUD in blocks. NX_NO_PASS_BARRIER=1: none, as before (bisecting).
+    // Narrow (NX_PASS_BARRIER_NARROW=1): the later stages only, so the next pass's vertex work and
     // binning may start while this one finishes. A draw whose vertex shader samples a rendered image gets a barrier
     // of its own first (vertex_read_barrier). By default ALL_COMMANDS, as before.
     static const bool no_barrier = std::getenv("NX_NO_PASS_BARRIER") != nullptr;

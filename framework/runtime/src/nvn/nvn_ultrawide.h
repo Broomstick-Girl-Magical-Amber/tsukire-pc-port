@@ -1,4 +1,4 @@
-// Ultrawide (NX_ULTRAWIDE, docs/nvn/studies/ultrawide-1710.md): the game renders a fixed 16:9 picture (its render
+// Ultrawide (NX_ULTRAWIDE): the game renders a fixed 16:9 picture (its render
 // targets are built from 1920x1080 immediates and its cameras assume 16:9). With the switch on, the runtime widens
 // every 16:9 colour/depth render target by k = (display aspect) / (16:9), widens viewports, scissors, clears and the
 // window crop to match, and scales gl_Position.x of the vertex shaders by 1/k in passes into widened targets, so the

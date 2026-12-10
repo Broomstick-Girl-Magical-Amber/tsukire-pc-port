@@ -887,7 +887,7 @@ void MountCacheStorage(CPU& c) {  // (name, int index)
     c.x[0] = kOk;
 }
 
-// ---- SDK 16 additions (Super Mario Bros. Wonder) ---------------------------------------------------------------
+// ---- SDK 16 additions ---------------------------------------------------------------
 // MountRom(name) without a cache buffer, and ReadFile(size_t* out, FileHandle, s64, void*, size_t, const ReadOption&)
 // are the older calls with one argument less / more: the same functions serve them.
 

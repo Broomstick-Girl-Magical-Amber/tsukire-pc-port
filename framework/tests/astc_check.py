@@ -6,7 +6,7 @@
 Every ASTC texture in the files (SARC/BNTX members, tools/maxwell/bntx.py) is extracted, untiled (tiling_test),
 decoded by both, and compared on level 0 in linear mode (the reference has no sRGB decode mode). Exit code 0 when
 every texture matches within 1 per channel (rounding of the 16-bit interpolation) on 99.9% of texels or more.
-Work files go to private/wonder/astc_check/.
+Work files go to private/astc_check/.
 """
 import re
 import subprocess
@@ -17,7 +17,7 @@ import texture2ddecoder
 
 ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
-WORK = ROOT / "private" / "wonder" / "astc_check"
+WORK = ROOT / "private" / "astc_check"
 
 
 def astc_textures(romfs_file):

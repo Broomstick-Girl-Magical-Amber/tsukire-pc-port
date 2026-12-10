@@ -3,7 +3,7 @@
   <!-- Ryujinx's shader translator (MIT), built from the checkout in private/third_party/ryubing with our patches.
        Same assembly name as upstream, so Ryujinx.Common finds the GLSL helper resources by assembly name. Each
        patch applies to a copy of one source file under private/build; the checkout itself is never modified.
-       See docs/nvn/TRANSLATOR.md ("Local patches"). -->
+       See ("Local patches"). -->
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

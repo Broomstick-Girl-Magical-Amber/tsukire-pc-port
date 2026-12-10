@@ -221,7 +221,7 @@ Set them in the console before launching the game (`set NX_LANGUAGE=ja` in `cmd`
 
 This repository contains **no game code, no dumps, no keys, no firmware and no files derived from the game** (the only exceptions are the screenshots in `media/` and the executable's icon; see [Credits and licenses](#credits-and-licenses)). You must provide your own legally obtained copy of the game and your own keys (`prod.keys`). There are no instructions here for getting either.
 
-Claude, Anthropic's AI assistant, wrote most of the new code. It was the scripts, the diagnostics and the patchers in `tools/patches/`. Most of it was first written in Spanish, my native language, and later translated to English.
+Claude, Anthropic's AI assistant, wrote most of the new code. It was the scripts, the diagnostics and the patchers. The patchers were merged into the sources once the port was stable. Most of it was first written in Spanish, my native language, and later translated to English.
 
 I own both copies of the game used for this port: a physical cartridge of the Japanese edition and a digital copy of the global edition. Both were dumped from my own Nintendo Switch with its own keys. No game files or ROMs were downloaded from the internet for this process.
 

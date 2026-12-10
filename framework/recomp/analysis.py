@@ -319,7 +319,7 @@ def _jump_table(an, f, br):
 
 import os as _os  # noqa: E402
 
-# AP_JT_LSR: off unless NX_RECOMP_JT_LSR=1 when the recompiler runs (per game: Wonder's output stays the same).
+# AP_JT_LSR: off unless NX_RECOMP_JT_LSR=1 when the recompiler runs (per game: the output of other games stays the same).
 _JT_LSR = _os.environ.get("NX_RECOMP_JT_LSR") == "1"
 
 
@@ -346,7 +346,7 @@ def _lsr_index(an, f, cmp_at, tmp, regs):
 
 import os as _os_jt_mov  # noqa: E402
 
-# AP_JT_MOV: off unless NX_RECOMP_JT_MOV=1 when the recompiler runs (per game: Wonder's output stays the same).
+# AP_JT_MOV: off unless NX_RECOMP_JT_MOV=1 when the recompiler runs (per game: the output of other games stays the same).
 _JT_MOV = _os_jt_mov.environ.get("NX_RECOMP_JT_MOV") == "1"
 
 

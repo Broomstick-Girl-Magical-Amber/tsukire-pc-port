@@ -3,7 +3,7 @@
 // In the emulator these queries read live Maxwell state (bound constant buffers, the texture pool, the 3D engine
 // registers). Offline we only have the code block and its NVN control section, so every answer is either read from
 // those or a fixed default. The defaults that stand in for draw-time state are the ones our runtime will have to key
-// a variant cache on; docs/nvn/TRANSLATOR.md lists them.
+// a variant cache on lists them.
 
 using Ryujinx.Graphics.Shader;
 using Ryujinx.Graphics.Shader.CodeGen;
@@ -43,7 +43,7 @@ namespace SpirvHarness
             _constOff = constOff;
             _constSize = constSize;
             _stageSlot = stage == ShaderStage.Fragment ? 1 : 0;
-            // Compute work-group size: control section +0x748..+0x750 (verified against BNSH reflection, SHADERS.md).
+            // Compute work-group size: control section +0x748..+0x750 (verified against BNSH reflection).
             _localX = _localY = _localZ = 1;
             if (ctrl != null && ctrl.Length >= 0x754)
             {
@@ -52,7 +52,7 @@ namespace SpirvHarness
                 _localZ = Math.Max(1, BitConverter.ToInt32(ctrl, 0x750));
             }
             // Shared memory bytes: control +0x754 (0 exactly for the compute shaders without shared memory). Without
-            // it the translator declares its default, 0xc000, past the 32 KB Metal allows (docs/nvn/DEBUG.md #23).
+            // it the translator declares its default, 0xc000, past the 32 KB Metal allows.
             if (ctrl != null && ctrl.Length >= 0x758) _sharedSize = BitConverter.ToInt32(ctrl, 0x754);
         }
 
@@ -171,7 +171,7 @@ namespace SpirvHarness
                 halvePrimitiveId: false);
         }
 
-        // Host = MoltenVK on the Apple M1 (docs/nvn/WONDER.md), with the choices Ryujinx's Vulkan backend makes.
+        // Host = MoltenVK on the Apple M1, with the choices Ryujinx's Vulkan backend makes.
         public bool QueryHostReducedPrecision() => true;                 // Ryujinx does this on MoltenVK
         public bool QueryHostSupportsGeometryShader() => false;
         public bool QueryHostSupportsGeometryShaderPassthrough() => false;

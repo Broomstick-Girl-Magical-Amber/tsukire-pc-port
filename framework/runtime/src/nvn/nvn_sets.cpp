@@ -1,6 +1,6 @@
 // The descriptor sets of a draw or dispatch (split from nvn_draw.cpp): the textures its bindings name, resolved once
 // per draw (gather_textures), the sets built from the bound state (build_sets) and bound (bind_sets), and the draw's
-// shared inputs. The replay's CPU shortcuts of docs/nvn/PERF-PLAN.md live here and in nvn_draw.cpp; NX_DRAW_SLOW
+// shared inputs. The replay's CPU shortcuts live here and in nvn_draw.cpp; NX_DRAW_SLOW
 // turns them off (draw_slow, nvn_draw_state.h). Everything here runs under the GPU lock, one draw at a time.
 #include <algorithm>
 #include <cstdlib>
@@ -51,14 +51,14 @@ void lookup_handle(uint64_t handle, uint64_t& texture, SamplerInfo& sampler, Vie
     texture = 0;
     if (view) *view = {};
     // The pools' maps are read under the objects lock, and at the replay's mark (nvn_incarnation.cpp): the game's
-    // recording thread registers the next frame's slots meanwhile (98% of the registrations, DEBUG.md #56).
+    // recording thread registers the next frame's slots meanwhile (98% of the registrations).
     auto* tp = get<DescriptorPool>(g_state.texture_pool);
     auto* sp = get<DescriptorPool>(g_state.sampler_pool);
     PoolEntry e;
     {
         std::shared_lock lk(objects_lock());
         // A slot empty at the mark was registered after the lists were recorded but before the submit: the current
-        // entry (NVN reads descriptors when the GPU runs; DEBUG.md #64). NX_MARK_EMPTY_OLD=1: the empty entry.
+        // entry (NVN reads descriptors when the GPU runs). NX_MARK_EMPTY_OLD=1: the empty entry.
         if (tp && (!pool_entry_at(g_state.texture_pool, tid, t_replay_mark, e) || (!e.has && !mark_empty_old()))) {
             e = {};
             if (auto it = tp->textures.find(tid); it != tp->textures.end()) e.has = true, e.texture = it->second;
@@ -83,12 +83,12 @@ void lookup_handle(uint64_t handle, uint64_t& texture, SamplerInfo& sampler, Vie
         // The slot's texture gone or re-initialized as another kind: the copy made at registration (nvn_objects.cpp).
         // NX_SNAPSHOT_SHAPE=1 also uses the copy when only the memory or size changed (the pool's descriptor copy):
         // it broke the course's foreground flowers (dynamic-resolution targets re-initialized every frame are meant
-        // to be followed) and did not light the Goombas (docs/nvn/DEBUG.md #45).
+        // to be followed) and did not light the Goombas.
         static const bool kind_only = std::getenv("NX_SNAPSHOT_SHAPE") == nullptr;
         // Re-initialized over other memory: the struct now holds another texture, while the pool's descriptor still
         // names the registered memory. Wonder registers its 64x36 aerial-haze texture in a new slot every frame and
         // reuses the struct for a dynamic-resolution target of the same format before the replay: 6.5% of course
-        // frames sampled that target instead, and the background lost its haze for a frame (DEBUG-2 #92). A target
+        // frames sampled that target instead, and the background lost its haze for a frame. A target
         // re-initialized in place (same memory, new size) is still followed (#45). NX_SNAPSHOT_MEMORY=0: as before.
         static const bool memory_rule = [] {
             const char* e = std::getenv("NX_SNAPSHOT_MEMORY");
@@ -139,8 +139,8 @@ std::string explain_texture_slot(uint64_t handle) {
 
 namespace {
 
-// What a handle resolves to, once per submit (docs/nvn/PERF-PLAN.md step 4). The replay's mark (nvn_incarnation.cpp,
-// DEBUG.md #55-#57) makes (texture pool, sampler pool, handle) -> (texture, its object, view) constant within a
+// What a handle resolves to, once per submit. The replay's mark (nvn_incarnation.cpp)
+// makes (texture pool, sampler pool, handle) -> (texture, its object, view) constant within a
 // submit: every lookup answers as of the mark, and what the mark resolves to is freed only by drain_objects, between
 // replays. Sampler slots have no such history; one registered again during a replay keeps its first value here. The
 // image's state is not cached (sampled_ready and sampled_view run for every draw). Open addressing, no removal;
@@ -189,7 +189,7 @@ HandleSlot* handle_slot(uint64_t handle) {
 }
 
 // Host data every draw binds (the support buffer, c[0]) is the same for most draws of a submit, and was built and
-// copied for each stage of each draw (~11 KB per draw). DEBUG.md #30's rule stands: dedup shares bytes by address, so
+// copied for each stage of each draw (~11 KB per draw). The dedup rule stands. Dedup shares bytes by address, so
 // only bytes that do not change during the submit may go through it, and the stack copies these were built in did.
 // Here each distinct content gets a block of its own for the submit, found by what it is made from, and dedup keeps
 // one upload of it. The blocks are reused from sets_begin_submit on, where dedup starts over too.
@@ -263,7 +263,7 @@ uint64_t pad_min(uint64_t want) {
 }
 
 // guest: the bytes are guest memory (a copy is shared by later draws of the submit); host scratch data (the support
-// buffer, c[0]: on the stack, at the same address for every draw) is copied every time (docs/nvn/DEBUG.md #30).
+// buffer, c[0]: on the stack, at the same address for every draw) is copied every time.
 VkDescriptorBufferInfo buffer_of(VkCommandBuffer cb, const void* bytes, uint64_t size, uint64_t min_size = 16,
                                  bool write_back = false, bool guest = true) {
     uint64_t n = std::max<uint64_t>((size + 15) & ~15ull, min_size);
@@ -304,7 +304,7 @@ struct Descriptors {
 };
 Descriptors g_sets;
 
-// The set cache (docs/nvn/android-perf/PLAN.md R3): a set with the same layout and the same writes as one made earlier
+// The set cache: a set with the same layout and the same writes as one made earlier
 // in this submit is that set. Every draw allocated and wrote up to four sets (~1,500 allocations and ~5,000 writes per
 // course frame), most of it driver time on Adreno; texture sets repeat across the draws of a material, and buffer sets
 // whenever dedup gave the same ring offsets. Sets come from the submit's pool and are reset with it, so entries live
@@ -643,7 +643,7 @@ uint32_t gather_textures(const std::vector<const ShaderInfo*>& shaders) {
         ResolvedTexture& r = t.resolved[k];
         uint64_t texture = 0;
         // A pool entry naming a texture that no longer exists samples the dummy, like no texture: it ended the
-        // render pass at every draw (~1.4M times in a run, docs/nvn/DEBUG.md #34).
+        // render pass at every draw (~1.4M times in a run).
         if (HandleSlot* slot = handle_slot(handle)) {
             if (slot->object) texture = slot->texture, slot->object->last_sampled = submit_ns;
             r.sampler = slot->sampler, r.view = slot->view;
@@ -662,8 +662,8 @@ uint32_t gather_textures(const std::vector<const ShaderInfo*>& shaders) {
         if (!texture) continue;
         GpuImage* img = image_of(texture);
         // Sampling one of the open pass's targets (a depth buffer read back by the character lighting) needs what
-        // was rendered stored first: a fresh pass. SetRenderTargets used to end every pass, which did this by chance
-        // (docs/nvn/DEBUG.md #35). Only when a draw of this pass wrote it (pass_wrote, nvn_draw.cpp).
+        // was rendered stored first: a fresh pass. SetRenderTargets used to end every pass, which did this by chance.
+        // Only when a draw of this pass wrote it (pass_wrote, nvn_draw.cpp).
         if (pass_wrote(img)) out |= kNeedBreak;
         if (clears_pending_image(img)) out |= kNeedBreak | kSampledPending;
     }

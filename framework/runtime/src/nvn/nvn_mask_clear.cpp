@@ -1,4 +1,4 @@
-// Colour clears with some channels masked off (docs/nvn/GLITCH-PLAN.md G6). NVN's ClearColor(index, rgba, mask)
+// Colour clears with some channels masked off. NVN's ClearColor(index, rgba, mask)
 // writes only the channels in the mask (an alpha-only clear keeps RGB), and vkCmdClearAttachments writes them all.
 // Such a clear is a fullscreen triangle inside the open pass instead: the colour comes from a push constant, the
 // pipeline writes attachment `slot` only, through colorWriteMask = mask, and the scissor is the clear's rectangle.

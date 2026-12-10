@@ -258,9 +258,9 @@ def main():
     has = lambda pref: any(n.startswith(pref) for n in names)  # noqa: E731
     out.append("## Likely graphics path\n")
     if has("vk"):
-        out.append("- **Vulkan** imported: Hades-like path (passthrough to the PC driver). The easiest one.")
+        out.append("- **Vulkan** imported: Vulkan passthrough path (to the PC driver). The easiest one.")
     if has("nvn"):
-        out.append("- **NVN** imported: Wonder-like path (NVN over Vulkan + Maxwell shader translation).")
+        out.append("- **NVN** imported: NVN path (NVN over Vulkan + Maxwell shader translation).")
     if has("gl") or has("egl"):
         out.append("- **OpenGL/EGL** imported: the framework does not have this path yet; it would have to be written.")
     if not (has("vk") or has("nvn") or has("gl") or has("egl")):

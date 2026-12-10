@@ -1,4 +1,4 @@
-// NVN objects, CPU side (docs/NVN.md, N3): memory pools and GPU addresses, buffers, textures, samplers, texture and
+// NVN objects, CPU side: memory pools and GPU addresses, buffers, textures, samplers, texture and
 // sampler pools. Signatures come from the game's call sites (nvn_trace.txt); builder state is read back
 // through the SDK driver's getters (nvn.h). The Vulkan side hangs off these objects.
 #include <algorithm>
@@ -256,7 +256,7 @@ void BufferInvalidateMappedRange(CPU&) {}
 // AP_PACKAGED_LAYOUT (apply_packaged_layout.py): the layout nn::gfx gives for a packaged (BNTX) texture, kept per
 // builder. The driver's getter only says "packaged" (1), so without this the block height is a fit (below), and a
 // texture tiled with another one (the 1432x328 BC7 of Tsukihime's translation patch: 16 GOBs, the fit says 8) comes
-// out in vertical stripes. BRTI +0x34: bits 0..2 = log2 of the block height in GOBs (docs/nvn/TILING.md).
+// out in vertical stripes. BRTI +0x34: bits 0..2 = log2 of the block height in GOBs.
 std::mutex g_packaged_lock;
 std::unordered_map<uint64_t, uint64_t> g_packaged_layout;  // builder -> the 8 layout bytes
 
@@ -300,7 +300,7 @@ uint64_t keep_for_slots(uint64_t guest);  // below, with the pool registrations
 void hand_image_to_snapshots(uint64_t guest);  // below
 
 // NX_REINIT_WAITS_REPLAY=1 (experiment): texture objects are re-initialized and finalized only between replays, never
-// while a submit is being replayed on another thread (the intermittent course band, DEBUG.md #54).
+// while a submit is being replayed on another thread (the intermittent course band).
 std::unique_lock<std::recursive_mutex> reinit_guard() {
     static const bool wait = std::getenv("NX_REINIT_WAITS_REPLAY") != nullptr;
     return wait ? std::unique_lock<std::recursive_mutex>(gpu_lock()) : std::unique_lock<std::recursive_mutex>();
@@ -312,7 +312,7 @@ void TextureInitialize(CPU& c) {  // NVNboolean (NVNtexture*, const NVNtextureBu
     // Re-initializing a texture a pool slot still names (without finalizing it: Wonder reuses the structs of its
     // dynamic-resolution targets every frame) keeps the old one for those slots, as the pool's descriptor copy
     // would: replayed later, a frame's draws sampled another frame's AO and ambient-light buffers (dark course
-    // actors, docs/nvn/DEBUG.md #39).
+    // actors).
     // The new incarnation is built aside and published whole, in the section that retires the old one (#55): a replay
     // on another thread could see a texture half built (a size, memory 0) or a gap with none. NX_TEXTURE_RACE_OLD=1:
     // the old one goes first and the new one is filled in place.
@@ -342,8 +342,8 @@ void TextureInitialize(CPU& c) {  // NVNboolean (NVNtexture*, const NVNtextureBu
         std::lock_guard lk(objects_lock());
         pool_textures()[t.pool].insert(guest);
     }
-    // Packaged (BNTX) textures were tiled offline with a block height often one step below the default
-    // (docs/nvn/TILING.md). The layout the builder returns does not carry it (it reads 1 for every texture in
+    // Packaged (BNTX) textures were tiled offline with a block height often one step below the default.
+    // The layout the builder returns does not carry it (it reads 1 for every texture in
     // Wonder), so it only says "packaged", and the block height is the fit that matches every BNTX texture in the
     // game: the smallest power of two >= rows * 3 / 32, at most 16 GOBs.
     uint64_t layout = driver(c, "nvnTextureBuilderGetPackagedTextureLayout", {builder});
@@ -406,13 +406,13 @@ constexpr uint64_t kKeptTexture = 0xF000000000000000ull;  // host keys of finali
 
 // NVN pools hold a copy of the texture's descriptor: a texture may be finalized while registered and stay sampleable
 // through the pool (Wonder does it for most course objects: Goombas, trees, bushes drew black with the dummy, and
-// every such draw ended the render pass; docs/nvn/DEBUG.md #38). The object moves to a host key the pool slots are
+// every such draw ended the render pass). The object moves to a host key the pool slots are
 // pointed at, and is destroyed once no slot names it.
 // Moves the texture at `guest` to a host key when a pool slot still names it, and points those slots there (under
 // objects_lock). Returns the key, or 0 when no slot names it.
 uint64_t keep_for_slots(uint64_t guest) {
     // Off unless NX_KEEP_TEXTURES=1: kept textures fed stale data to the course's sky (white, blocky) and did not fix
-    // what they were for (docs/nvn/DEBUG.md #38); missing pool textures sample the dummy without a pass break (#34).
+    // what they were for; missing pool textures sample the dummy without a pass break.
     static const bool on = std::getenv("NX_KEEP_TEXTURES") != nullptr;
     if (!on) return 0;
     auto reg = g_registered.find(guest);
@@ -491,7 +491,7 @@ void TextureFinalize(CPU& c) {
 // An NVN texture pool holds a copy of each registered texture's descriptor: a game may finalize the NVNtexture, or
 // re-initialize it as something else, and still sample the slot. Wonder does both with its light-probe cubemaps at a
 // course load (the struct becomes a 2D texture, a cube binding then fell back to the black dummy: dark Goombas and
-// trees, docs/nvn/DEBUG.md #42). Each registration keeps a copy of the texture as registered under a host key; when
+// trees). Each registration keeps a copy of the texture as registered under a host key; when
 // the texture object dies or is re-initialized, the copies inherit its GPU image. texture_for (nvn_draw.cpp) uses the
 // copy when the slot's texture is gone or no longer has the registered target and format.
 constexpr uint64_t kSnapshot = 0xE000000000000000ull;
@@ -523,7 +523,7 @@ uint64_t make_snapshot(uint64_t guest) {  // under objects_lock
 void drop_snapshot(uint64_t key) {  // under objects_lock
     auto o = objects().find(key);
     if (o == objects().end()) return;
-    note_replaced(key);  // a replay in flight may resolve the slot to this copy (pool_entry_at, DEBUG.md #63)
+    note_replaced(key);  // a replay in flight may resolve the slot to this copy (pool_entry_at)
     defer_object(std::move(o->second));
     objects().erase(o);
 }

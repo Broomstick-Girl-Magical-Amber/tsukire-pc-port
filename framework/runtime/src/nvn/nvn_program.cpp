@@ -1,6 +1,6 @@
-// NVN programs (docs/NVN.md, N5): the shader stages the game binds. Each stage arrives as Maxwell code at a GPU
-// address in one of its memory pools, plus the NVN control section (docs/nvn/SHADERS.md). The code was translated
-// to SPIR-V offline (docs/nvn/TRANSLATOR.md); nvn_shaders.cpp finds each stage's by the hash of its code block.
+// NVN programs: the shader stages the game binds. Each stage arrives as Maxwell code at a GPU
+// address in one of its memory pools, plus the NVN control section. The code was translated
+// to SPIR-V offline; nvn_shaders.cpp finds each stage's by the hash of its code block.
 //
 // nvnProgramSetShaders(NVNprogram*, int count, const NVNshaderData*): {NVNbufferAddress code; const void* control}
 // per stage (0x10 bytes); the Ext variant's entries have a third, zero word (0x18 bytes).

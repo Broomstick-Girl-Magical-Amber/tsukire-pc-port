@@ -1,4 +1,4 @@
-// Debug readback of any NVN texture (docs/NVN.md): NX_DUMP_TEXTURES=<hex NVNtexture*>[,...] writes, at every frame
+// Debug readback of any NVN texture: NX_DUMP_TEXTURES=<hex NVNtexture*>[,...] writes, at every frame
 // NX_DUMP_FRAMES dumps, each listed texture's level 0 / layer 0 to <data root>/frames/NNNNN_<texture>.ppm. The image
 // is blitted to RGBA8 first, so float and packed formats come out as the GPU would display them (clamped to 0..1).
 // Runs under the GPU lock, after the frame's work completed, on its own command buffer.
@@ -229,7 +229,7 @@ uint32_t frame_dump_every() {
 
 // NX_DUMP_FRAMES, or on demand while playing: a file named dump_frames in the data folder (optionally holding
 // "<count> [<every>]", default 40 frames, every 2nd) dumps the next presented frames, then is deleted. The game runs
-// at full speed until then, for glitches that only show in a long session (DEBUG-2 #77). Checked once a second.
+// at full speed until then, for glitches that only show in a long session. Checked once a second.
 bool frame_dump_due(uint64_t presents) {
     static uint64_t left = 0, every = 2, next_check = 0;
     if (presents >= next_check) {

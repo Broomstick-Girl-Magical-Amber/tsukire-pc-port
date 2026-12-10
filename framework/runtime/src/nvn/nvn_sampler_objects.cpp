@@ -1,4 +1,4 @@
-// NVN samplers (docs/NVN.md, N4; restored in docs/nvn/DEBUG.md #50: commit c41b534 replaced this file with the
+// NVN samplers, restored after commit c41b534 replaced this file with the
 // sampler cache, and every texture sampled with SamplerInfo{} since: nearest, clamp, mip 0, shadow compare ALWAYS).
 // Sampler objects and sampler-pool entries, decoded into SamplerInfo from the
 // builder through the SDK driver's getters. The sampler objects' own getters (nvnSamplerGetMinMagFilter, ... the

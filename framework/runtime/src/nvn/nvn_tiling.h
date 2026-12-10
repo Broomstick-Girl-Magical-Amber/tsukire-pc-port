@@ -1,4 +1,4 @@
-// Maxwell block-linear -> linear conversion for texture uploads (docs/nvn/TILING.md). Games load pre-tiled BNTX data
+// Maxwell block-linear -> linear conversion for texture uploads. Games load pre-tiled BNTX data
 // straight into NVN memory pools; Vulkan's vkCmdCopyBufferToImage wants rows of texels, so every texture the game
 // fills this way is untiled once on its way to the host GPU.
 //
@@ -30,7 +30,7 @@ uint64_t block_linear_size(uint32_t width_blocks, uint32_t height_blocks, uint32
                            uint32_t block_height_gobs, uint32_t block_depth_gobs);
 
 // Block height of level 0 as nvn_texture_layout.cpp picks it: the smallest power of two >= rows / 8, at most 16.
-// Packaged (BNTX) textures carry their own, often smaller, value; see docs/nvn/TILING.md.
+// Packaged (BNTX) textures carry their own, often smaller, value.
 uint32_t default_block_height_gobs(uint32_t rows);
 
 // Block height of a mip level `rows` block rows tall, given level 0's: the hardware halves it while the level fits

@@ -103,7 +103,7 @@ def main():
     check = t.Checker()
     want_cxx = "--cxx" in sys.argv
     if "AP_MOD_RECIPES" not in (ROOT / "tools" / "internal" / "mods_nsp.py").read_text(encoding="utf-8"):
-        print("apply_mod_recipes.py is not applied")
+        print("the mod recipes change is not in mods_nsp.py")
         return 1
     with contextlib.ExitStack() as stack:
         tmp = stack.enter_context(tempfile.TemporaryDirectory())

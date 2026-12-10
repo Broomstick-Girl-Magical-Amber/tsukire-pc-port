@@ -16,7 +16,7 @@ DT_RELRSZ, DT_RELR, DT_RELRENT = 35, 36, 37  # AP_RELR
 
 import os as _os  # noqa: E402
 
-# AP_RELR: off unless NX_RECOMP_RELR=1 when the recompiler runs (per game: Wonder's output stays the same).
+# AP_RELR: off unless NX_RECOMP_RELR=1 when the recompiler runs (per game: the output of other games stays the same).
 # Modules linked with RELR (Tsukihime global, SDK 17.5.4) keep most internal pointers there.
 _RELR = _os.environ.get("NX_RECOMP_RELR") == "1"
 

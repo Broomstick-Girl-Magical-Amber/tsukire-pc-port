@@ -1,5 +1,5 @@
-// Vertex inputs with integer formats (docs/nvn/DEBUG.md #20). The offline translator declares every vertex input as a
-// float vec4 (TRANSLATOR.md, "What only the runtime knows"): on Maxwell an attribute of an integer format arrives in
+// Vertex inputs with integer formats. The offline translator declares every vertex input as a
+// float vec4: on Maxwell an attribute of an integer format arrives in
 // the shader as the integer's bits, and the code reinterprets them (skinning: `floatBitsToInt(blend_index) * 48`).
 // With a float input, Vulkan/Metal convert the integer to a float value (3 -> 3.0 = 0x40400000), so every bone index
 // was garbage and skinned models (every character) were drawn with matrices read from past the palette.
@@ -174,7 +174,7 @@ bool patch_int_inputs(const std::vector<uint32_t>& in, const uint8_t kinds[16], 
 // list (0xb000 bytes) holds 144. The game relies on those reads returning 0 (no lights); here they returned garbage
 // light counts, the loop ran for billions of iterations and Metal killed the command buffer (GPU hang ->
 // VK_ERROR_DEVICE_LOST): the picture froze at the first talking-flower balloon of the prologue course while the game
-// (and its sound) ran on (docs/nvn/DEBUG.md #21). Fix: the array index of such reads is clamped to 4095 (UMin: negative
+// (and its sound) ran on. Fix: the array index of such reads is clamped to 4095 (UMin: negative
 // indices clamp too) and those bindings are bound zero-padded to 64 KB, so every read past the data returns 0.
 bool clamp_uniform_indices(const std::vector<uint32_t>& in, std::vector<uint32_t>& out, uint64_t* bindings) {
     enum : uint32_t {
@@ -254,7 +254,7 @@ bool clamp_uniform_indices(const std::vector<uint32_t>& in, std::vector<uint32_t
 // harness does not answer: Ryujinx's default is 0xc000, so all 21 of Wonder's compute shaders that use shared memory
 // declare uint[12288] (48 KB), past the M1's 32 KB of threadgroup memory, and Metal refuses the pipeline. The size
 // the NVN compiler gave the program is in the control section (+0x754: 384..2312 bytes in Wonder; 0 exactly for the
-// shaders without shared memory), the size Maxwell allocates per work group (docs/nvn/DEBUG.md #23).
+// shaders without shared memory), the size Maxwell allocates per work group.
 // resize_shared_memory() redeclares the Workgroup array with ceil(bytes / 4) elements. Only shrinks.
 bool resize_shared_memory(const std::vector<uint32_t>& in, uint32_t bytes, std::vector<uint32_t>& out) {
     enum : uint32_t { OpTypeArray = 28, OpConstant = 43, StorageWorkgroup = 4 };
@@ -306,7 +306,7 @@ bool resize_shared_memory(const std::vector<uint32_t>& in, uint32_t bytes, std::
 // ("Fragment input(s) `user(locn6)` mismatching vertex shader output type(s) or not written by vertex shader"). On
 // Maxwell such an attribute reads as (0, 0, 0, 1): Ryujinx initializes every output the next stage reads to that
 // (Translator.cs, InitializeOutputComponent). default_unwritten_inputs() turns the chosen input locations of a
-// fragment module into Private variables with that initializer (docs/nvn/DEBUG.md #24).
+// fragment module into Private variables with that initializer.
 bool default_unwritten_inputs(const std::vector<uint32_t>& in, uint32_t locations, std::vector<uint32_t>& out) {
     enum : uint32_t { OpEntryPoint = 15, OpConstant = 43, OpConstantComposite = 44, StoragePrivate = 6, ModelFragment = 4 };
     if (in.size() < 5 || !locations) return false;
@@ -407,7 +407,7 @@ bool default_unwritten_inputs(const std::vector<uint32_t>& in, uint32_t location
 // A vertex shader may write an output only on some paths, or only some of its components: the rest is undefined in
 // SPIR-V. On Maxwell it reads back as whatever the register held (zero in practice); Mesa ANV leaves the garbage of
 // the previous vertex's registers there, NaN included, and the fragment shader that normalizes the tangent frame turns
-// it into NaN lighting (the black characters and terrain on the Intel UHD, docs/nvn/studies/intel-60fps-1710.md).
+// it into NaN lighting (the black characters and terrain on the Intel UHD).
 // zero_vertex_outputs() gives every Location output variable of a vertex module a zero initializer. Defined results
 // are unchanged: only a component that was never stored reads 0 instead of an undefined value.
 bool zero_vertex_outputs(const std::vector<uint32_t>& in, std::vector<uint32_t>& out) {
@@ -448,7 +448,7 @@ bool zero_vertex_outputs(const std::vector<uint32_t>& in, std::vector<uint32_t>&
 }
 
 // ---- position invariance ----------------------------------------------------------------------------------------
-// The colour pass after a depth pre-pass tests EQUAL against depth another vertex shader wrote (DEBUG-2 #60). Two
+// The colour pass after a depth pre-pass tests EQUAL against depth another vertex shader wrote. Two
 // shaders computing the same position can round differently when the driver contracts or reassociates them
 // differently; Vulkan guarantees equal results only for outputs decorated Invariant. NVIDIA's compiler happens to
 // agree, Mesa ANV (Intel) does not: the characters and the terrain stayed the pre-pass's black (0,0,0,1) on an Intel
@@ -579,7 +579,7 @@ uint64_t dynamic_uniform_bindings(const ShaderInfo* s) {
 
 // Bindings (set 0..1, binding < 64) of storage buffers the shader writes: OpStore or an atomic through a pointer into
 // them. Compute results are copied back to guest memory after the submit only for these, and a submit with
-// write-backs is waited for before the next replay (NX_ASYNC_GPU): read-only storage counted too (DEBUG.md #32).
+// write-backs is waited for before the next replay (NX_ASYNC_GPU): read-only storage counted too.
 uint64_t written_storage_bindings(const ShaderInfo* s) {
     if (s->masks_known) return s->written_storage;
     static std::mutex lock;

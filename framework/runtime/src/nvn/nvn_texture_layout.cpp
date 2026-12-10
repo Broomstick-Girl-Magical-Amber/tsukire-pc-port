@@ -1,4 +1,4 @@
-// Texture storage layout (docs/NVN.md, N4): how many bytes of a memory pool an NVN texture occupies, and how it is
+// Texture storage layout: how many bytes of a memory pool an NVN texture occupies, and how it is
 // aligned. The SDK driver computes this through its device's surface-layout object, which only its own
 // nvnDeviceInitialize (talking to the GPU kernel driver) sets up, so we compute it here: Maxwell block-linear.
 //

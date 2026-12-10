@@ -1,5 +1,5 @@
 // Texture uploads (nvn_pipeline.h): guest pool memory into the host image, untiled, widened where the host stores a
-// format wider than NVN does, and checked against what the copies read (docs/nvn/DEBUG.md #50).
+// format wider than NVN does, and checked against what the copies read.
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -100,7 +100,7 @@ void decode_astc(uint32_t format, std::vector<uint8_t>& linear, std::vector<Line
             (unsigned long long)textures, double(bytes) / 1e6, double(ns) / 1e6, (unsigned long long)invalid);
 }
 
-// Whether a 1 MB+ upload gets a staging buffer of its own (PHASE4.md U1). In steady state (a course frame stages ~30
+// Whether a 1 MB+ upload gets a staging buffer of its own. In steady state (a course frame stages ~30
 // such textures, ~40 MB per second) the ring takes them: a fresh buffer each was an allocation (a kgsl ioctl that
 // zero-fills), a page fault per 4 KB of the copy and a free at retire, on the replay thread. A scene load, which
 // stages hundreds of MB in one submit, still gets its own buffers: past a quarter of the ring in this submit, or one
@@ -274,7 +274,7 @@ void upload_texture(VkCommandBuffer cb, const Texture& t, GpuImage& img, uint64_
         u = upload_alloc(linear.size() * 2, 16);
         widen_r11g11b10(linear.data(), u.ptr, linear.size() / 4);
     } else if (linear.size() >= (1u << 20) && !std::getenv("NX_STAGING_RING") && staging_wanted(linear.size())) {
-        // 1 MB and up: a staging buffer of its own, so a scene load cannot wrap the ring over itself (DEBUG-2 #72).
+        // 1 MB and up: a staging buffer of its own, so a scene load cannot wrap the ring over itself.
         // NX_STAGING_RING=1: through the ring, as before (bisecting).
         u = staging_alloc(linear.size());
         std::memcpy(u.ptr, linear.data(), linear.size());

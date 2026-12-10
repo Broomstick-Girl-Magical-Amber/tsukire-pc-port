@@ -1,4 +1,4 @@
-// NVN on the host (docs/NVN.md). Shared pieces of runtime/src/nvn/*.
+// NVN on the host. Shared pieces of runtime/src/nvn/*.
 //
 // The game allocates every NVN object itself (NVNtexture, NVNmemoryPool, ...) at the real driver's sizes. Builders
 // and state objects (NVNtextureBuilder, NVNblendState, ...) are plain structs the SDK's own driver fills and reads:
@@ -63,7 +63,7 @@ struct ObjectsLock {
 ObjectsLock& objects_lock();
 std::unordered_map<uint64_t, std::unique_ptr<Object>>& objects();
 
-// Texture incarnations (nvn_incarnation.cpp, docs/nvn/DEBUG.md #55). Game threads re-initialize and finalize texture
+// Texture incarnations (nvn_incarnation.cpp). Game threads re-initialize and finalize texture
 // structs while another thread replays a submit (Wonder's dynamic-resolution targets, every frame). A replay resolves
 // every texture as it was when the submit began: each re-initialization or finalization records the incarnation it
 // retires, with an epoch, and a replay's lookups (t_replay_mark != 0) return the one current at its mark. Retired
@@ -88,15 +88,15 @@ struct ReplayScope {
 // A per-thread cache of the last lookups of each type, valid until anything takes the lock alone: a recorded command
 // looks up its command buffer, a replayed draw the same texture 5-10 times, and libc++'s shared lock is a mutex and a
 // condition variable that the game threads and the replay contend on (~20% of the main thread's own CPU in the
-// course, docs/nvn/DEBUG.md #44). The generation is read before the lookup: a concurrent change invalidates it. The
+// course). The generation is read before the lookup: a concurrent change invalidates it. The
 // replay mark is part of the key: a thread that replays (the render thread) also calls the game-side procs.
 template <typename T>
 T* get(uint64_t guest) {
     // During a replay every lookup answers as of its mark, and nothing a lookup returns is freed before the replay
-    // ends (drain_objects runs between replays): an answer holds for the whole replay, so it is kept per replay
-    // (docs/nvn/android-perf/PHASE4.md C4). The game threads bump the lock's generation ~180 times a frame, which
+    // ends (drain_objects runs between replays): an answer holds for the whole replay, so it is kept per replay.
+    // The game threads bump the lock's generation ~180 times a frame, which
     // emptied the cache below during a replay (get<Texture> was 8.5% of the replay thread). Not for nulls: an object
-    // created after the mark resolves to the current one (DEBUG.md #64). NX_RESOLVE_CACHE=0: off.
+    // created after the mark resolves to the current one. NX_RESOLVE_CACHE=0: off.
     if (uint64_t serial = t_replay_serial; serial && t_replay_mark && resolve_cache_on()) {
         struct Slot {
             uint64_t guest = 0, serial = 0;
@@ -136,7 +136,7 @@ T* get(uint64_t guest) {
 void defer_object(std::unique_ptr<Object> o);
 void drain_objects();
 enum { kWaitSync, kWaitFinish, kWaitInvalidate, kWaitFinalize, kWaitSites };  // nvn_queue.cpp's wait sites
-void wait_submits_so_far(int site);  // nvn_queue.cpp: until the submits made so far were replayed (DEBUG.md #59)
+void wait_submits_so_far(int site);  // nvn_queue.cpp: until the submits made so far were replayed
 
 template <typename T>
 T& make(uint64_t guest) {
@@ -204,7 +204,7 @@ struct Texture : Object {
     };
     std::vector<TexelWrite> writes;  // under objects_lock()
     // Whether `writes` holds anything: set and cleared with it, under objects_lock() alone, and read without the lock
-    // (every sampled texture of every replayed draw asks; docs/nvn/PERF-PLAN.md).
+    // (every sampled texture of every replayed draw asks).
     std::atomic<bool> has_writes{false};
     // The CPU wrote the texture's memory (nvnMemoryPoolFlushMappedRange over it, e.g. a glyph cache): upload again.
     std::atomic<bool> dirty{false};
@@ -285,7 +285,7 @@ struct DescriptorPool : Object {  // an NVNtexturePool or NVNsamplerPool
     std::map<uint32_t, SamplerInfo> samplers;  // id -> sampler state
 };
 
-// A texture pool slot as a replay must see it (nvn_incarnation.cpp, DEBUG.md #56): the game registers the next
+// A texture pool slot as a replay must see it (nvn_incarnation.cpp): the game registers the next
 // frame's slots from its recording thread while a submit is replayed, so each change records the entry it replaces.
 struct PoolEntry {
     bool has = false, has_view = false;
@@ -296,7 +296,7 @@ void note_pool_change(uint64_t pool, uint32_t id, const PoolEntry& before);  // 
 // objects_lock held: the slot's entry at `mark` when it changed since (false: the current entry is the one).
 bool pool_entry_at(uint64_t pool, uint32_t id, uint64_t mark, PoolEntry& out);
 bool mark_empty_old();  // NX_MARK_EMPTY_OLD=1: a slot or object empty at the mark stays empty (bisecting, #64)
-// The same for sampler pool slots (DEBUG.md #63): recorded only when the sampler changes.
+// The same for sampler pool slots: recorded only when the sampler changes.
 struct SamplerSlot {
     bool has = false;
     SamplerInfo info;
@@ -395,7 +395,7 @@ struct PolygonInfo {
     uint32_t cull = 0, front = 0, mode = 0, offset_enables = 0;
 };
 // nvn_raster.cpp: an EQUAL colour pass after a depth pre-pass (tested, not written), drawn with a small depth bias
-// toward the camera (DEBUG.md #60). NX_EQUAL_SLACK=<units> (default 4, 0: off); the slope term is 1 per unit of it.
+// toward the camera. NX_EQUAL_SLACK=<units> (default 4, 0: off); the slope term is 1 per unit of it.
 bool equal_slack_pass(const DepthStencilInfo& d);
 
 struct TargetViews {  // SetRenderTargets' blob: level and layer per color target (0..7) and depth (8)

@@ -1,4 +1,4 @@
-// Which Vulkan device Wonder runs on (docs/nvn/WINDOWS-PLAN.md, gap 8). A laptop has two: on the PC this was written
+// Which Vulkan device the runtime uses. A laptop has two: on the PC this was written
 // on, the loader lists the integrated Intel GPU first and the NVIDIA one second, so "the first device" was the slow one.
 #pragma once
 

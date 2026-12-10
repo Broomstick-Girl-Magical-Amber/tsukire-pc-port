@@ -1,4 +1,4 @@
-// NVN's GPU side on Vulkan (docs/NVN.md, N3): the host device, a VkImage per NVN texture the GPU touches, the
+// NVN's GPU side on Vulkan: the host device, a VkImage per NVN texture the GPU touches, the
 // replay of recorded command lists, and presenting a window texture on the host swapchain.
 //
 // First version: every submit is recorded into one Vulkan command buffer and waited for (NX_PIPELINED, NX_ASYNC_GPU:
@@ -78,7 +78,7 @@ uint8_t* g_upload_ptr = nullptr;
 uint64_t g_upload_size = 0, g_upload_used = 0;
 void make_upload_buffer(uint64_t size);
 
-// Commands the Hades bridge intercepts are not in the generated table: ours are loaded here.
+// Commands left out of the generated table are loaded here.
 PFN_vkEnumerateInstanceExtensionProperties p_enum_instance_ext = nullptr;
 PFN_vkCreateInstance p_create_instance = nullptr;
 PFN_vkEnumeratePhysicalDevices p_enum_physical = nullptr;
@@ -413,7 +413,7 @@ bool init() {
             e3_mirror_ext ? "extension" : feature ? "1.2 feature" : "off (fallback: mirrored repeat)",
             g_e3_4444 ? (e3_13 ? "core" : "extension") : "off (fallback: texture not supported)");
     }
-    {   // The translated shaders assume Maxwell's warp of 32 (TRANSLATOR.md). Intel runs subgroups of 8, 16 or 32 as its
+    {   // The translated shaders assume Maxwell's warp of 32. Intel runs subgroups of 8, 16 or 32 as its
         // compiler chooses; where the size can be pinned (core 1.3 subgroup size control), compute pipelines pin 32.
         VkPhysicalDeviceSubgroupSizeControlProperties sgc{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES};
         VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
@@ -491,7 +491,7 @@ bool init() {
     p_vkCreateSemaphore(g_device, &sci, nullptr, &g_rendered);
 
     // A busy submit reached 67 MB (uniforms padded to 4 KB, storage to 64 KB). Android: 128 MB, half, for an 8 GB
-    // phone (docs/nvn/android-perf/MEMORY.md: the phone never filled it; big uploads have staging buffers, #72).
+    // phone (the phone never filled it; big uploads have staging buffers, #72).
 #if defined(__ANDROID__)
     make_upload_buffer(128ull << 20);
 #else
@@ -596,9 +596,9 @@ bool make_swapchain() {
         caps.supportedTransforms, unsigned(ci.compositeAlpha), caps.supportedCompositeAlpha,
         caps.supportedUsageFlags);
     // The game paces itself on its vsync event (hle_vi.cpp, 60 Hz): a FIFO present also waited for the display's own
-    // refresh, two clocks drifting against each other (stutter near 60 fps, docs/nvn/DEBUG.md #33). MAILBOX never
+    // refresh, two clocks drifting against each other (stutter near 60 fps). MAILBOX never
     // blocks and shows the newest frame at each refresh; else IMMEDIATE (MoltenVK: no display sync in the Metal
-    // layer, the macOS compositor still shows whole frames at its refresh), FIFO last. NX_FIFO=1: FIFO (DEBUG.md #62).
+    // layer, the macOS compositor still shows whole frames at its refresh), FIFO last. NX_FIFO=1: FIFO.
     ci.presentMode = VK_PRESENT_MODE_FIFO_KHR;
     uint32_t modes_n = 0;
     p_vkGetPhysicalDeviceSurfacePresentModesKHR(g_physical, g_surface, &modes_n, nullptr);
@@ -1068,7 +1068,7 @@ void gpu_present(uint64_t texture, const int32_t* crop) {
     r = p_vkQueuePresentKHR(g_queue, &pi);
     plat::frame_presented();  // cores, CPU time, present intervals (frame_stats.cpp)
     // SUBOPTIMAL re-makes the swapchain only when the surface size changed: Android returns it for every present when
-    // the swapchain's transform is not the display's (a Galaxy S23 did for Hades), a rebuild per frame.
+    // the swapchain's transform is not the display's (a Galaxy S23 did), a rebuild per frame.
     bool remake = r == VK_ERROR_OUT_OF_DATE_KHR;
     if (r == VK_SUBOPTIMAL_KHR) {  // compared with what the swapchain was made from (its extent may be turned)
         VkSurfaceCapabilitiesKHR caps{};

@@ -5,7 +5,7 @@ Usage:
   python tools/maxwell/containers.py <file> [--extract <outdir> [--unique]] [--list] [--reflect]
   python tools/maxwell/containers.py --inventory <file|dir>...
 
-Understood formats (docs/nvn/SHADERS.md has the layouts and what is verified vs. inferred):
+Understood formats and what is verified vs. inferred:
   SARC   archive; every member is opened again (nesting is followed)
   FSHA   NintendoWare G3d2 shader archive (.bfsha): shading models, programs, their BNSH
   BNSH   nn::gfx shader file: variations -> program -> per-stage code + NVN control section
@@ -116,7 +116,7 @@ class Stage:
         code = bytes(data[code_off:code_off + code_size])
         self.hash = hashlib.sha1(code).hexdigest()[:16]
         ctrl = data[ctrl_off:ctrl_off + ctrl_size]
-        # Control section words matched against the code (docs/nvn/SHADERS.md): where the program starts inside
+        # Control section words matched against the code: where the program starts inside
         # the code block (0x30 for graphics, where the SPH is; 0x100 for compute), how many bytes it has from
         # there, and where the compiler's constant data (appended after the program) is and how big.
         full = ctrl_size >= 0x710

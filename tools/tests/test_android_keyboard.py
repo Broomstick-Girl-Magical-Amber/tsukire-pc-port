@@ -554,7 +554,7 @@ def main():
         return 0
     for f in (INPUT, TSUKI):
         if "AP_ANDROID_KEYBOARD" not in f.read_text(encoding="utf-8"):
-            print(f"FAIL: apply_android_keyboard.py is not applied to {f}")
+            print(f"FAIL: the keyboard change is not in {f}")
             return 1
     fails = 0
     with tempfile.TemporaryDirectory() as t:

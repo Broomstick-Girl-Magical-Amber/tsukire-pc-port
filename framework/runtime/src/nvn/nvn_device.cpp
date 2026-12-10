@@ -1,4 +1,4 @@
-// NVN device (docs/NVN.md, phases N2-N3). Values come from what the game checks and from the SDK's own NVN driver
+// NVN device. Values come from what the game checks and from the SDK's own NVN driver
 // (recompiled in sdk; NX_NVN_REAL=1 records where each of its procs lives, see nvn_trace.cpp).
 #include <map>
 
@@ -10,7 +10,7 @@ namespace {
 
 // nvnDeviceGetInteger(const NVNdevice*, NVNdeviceInfo pname, int* value).
 // Read out of the SDK 16.2 driver (sdk+451090: a jump table over pname 0..0x62, constants inline or from a second
-// table at sdk+440c80; see docs/nvn/API.md). 0, 1 are the API version: Wonder requires major == 55 and
+// table at sdk+440c80). 0, 1 are the API version. The game requires major == 55 and
 // minor >= 15 (main+5a7b48). The "provisional" ones are fields the real nvnDeviceInitialize fills in its device
 // struct; their values are placeholders until that init is read.
 const std::map<uint32_t, int32_t> kDeviceInfo = {

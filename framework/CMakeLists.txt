@@ -6,19 +6,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # The game this build is for: games/<NX_GAME>/ holds what only that game needs (game.cpp: nx/game.h), the shared
 # runtime is the rest. One build directory per game.
-set(NX_GAME "hades" CACHE STRING "Game to build (a folder under games/)")
+set(NX_GAME "tsukihime" CACHE STRING "Game to build (a folder under games/)")
 set(NX_GAME_DIR "${CMAKE_SOURCE_DIR}/games/${NX_GAME}")
 if(NOT EXISTS "${NX_GAME_DIR}/game.cpp")
     message(FATAL_ERROR "games/${NX_GAME}/game.cpp not found")
 endif()
 
 # Generated code of the game (python -m recomp <nso> <gen dir>/<module> --name <module> --base ...). Never committed.
-# Hades keeps the layout from before there were other games (private/gen); the others use private/<game>/gen.
-if(NX_GAME STREQUAL "hades")
-    set(NX_GEN_DEFAULT "${CMAKE_SOURCE_DIR}/private/gen")
-else()
-    set(NX_GEN_DEFAULT "${CMAKE_SOURCE_DIR}/private/${NX_GAME}/gen")
-endif()
+set(NX_GEN_DEFAULT "${CMAKE_SOURCE_DIR}/private/${NX_GAME}/gen")
 set(NX_GEN_DIR "${NX_GEN_DEFAULT}" CACHE PATH "Recompiled module sources")
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -32,7 +27,7 @@ if(WIN32)
     add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
 
-# Unit tests of runtime pieces that build without the game (docs/nvn/WINDOWS-PLAN.md, "Test plan"): ctest.
+# Unit tests of runtime pieces that build without the game: ctest.
 option(NX_TESTS "Build the standalone unit tests" OFF)
 if(NX_TESTS AND NOT ANDROID)
     enable_testing()
@@ -46,13 +41,6 @@ if(NX_TESTS AND NOT ANDROID)
     add_executable(astc_test tests/astc_test.cpp runtime/src/nvn/nvn_astc.cpp)
     target_include_directories(astc_test PRIVATE runtime/src/nvn)
     add_test(NAME astc COMMAND astc_test --selftest)
-    add_executable(shader_cache_test tests/shader_cache_test.cpp runtime/src/nvn/nvn_shaders.cpp
-                   runtime/src/nvn/nvn_spirv_reflect.cpp)
-    target_compile_definitions(shader_cache_test PRIVATE NX_SHADERS_STANDALONE)
-    target_include_directories(shader_cache_test PRIVATE runtime/src/nvn)
-    if(EXISTS "${CMAKE_SOURCE_DIR}/private/wonder/spirv")  # the game's own shaders: never in the repository
-        add_test(NAME shader_cache COMMAND shader_cache_test "${CMAKE_SOURCE_DIR}/private/wonder")
-    endif()
     if(WIN32)
         add_executable(memguard_test tests/memguard_test.cpp)
         target_link_libraries(memguard_test PRIVATE psapi)
@@ -76,8 +64,6 @@ foreach(mod main sdk)
         # armv8.2-a+crypto: cpu.h's AES/SHA paths need __ARM_FEATURE_AES/SHA2 (the NDK default armv8-a has neither).
         target_compile_options(game_${mod} PRIVATE -O2 -fPIC -fvisibility=hidden -fno-semantic-interposition
                                -march=armv8.2-a+crypto)
-    elseif(APPLE)
-        target_compile_options(game_${mod} PRIVATE -O2 -fvisibility=hidden)
     elseif(UNIX)
         # Linux x86-64: AVX2/FMA/BMI as the Windows build (/arch:AVX2); no FMA contraction, so a guest fmul + fadd
         # rounds twice, as on the Switch.
@@ -100,7 +86,6 @@ set(NX_RUNTIME_SOURCES
     runtime/src/svc_process.cpp
     runtime/src/hle_fs.cpp
     runtime/src/svc_account.cpp
-    runtime/src/hle_ro.cpp
     runtime/src/hle_vi.cpp
     runtime/src/hle_hid.cpp
     runtime/src/hle_net.cpp
@@ -153,17 +138,13 @@ set(NX_RUNTIME_SOURCES
     runtime/src/nvn/nvn_spirv_clip.cpp
     runtime/src/nvn/nvn_ultrawide.cpp
     runtime/src/nvn/nvn_present.cpp
-    runtime/src/nvn/nvn_pipeline_cache.cpp
     runtime/src/nvn/nvn_bc.cpp
     runtime/src/nvn/nvn_draw.cpp
     runtime/src/nvn/nvn_sets.cpp
     runtime/src/nvn/nvn_clears.cpp
     runtime/src/nvn/nvn_mask_clear.cpp
     runtime/src/nvn/nvn_draw_trace.cpp
-    runtime/src/vk_bridge.cpp
-    runtime/src/vk_swapchain.cpp
     runtime/src/vk_gen.cpp
-    runtime/src/vk_present.cpp
 )
 file(GLOB NX_GAME_SOURCES CONFIGURE_DEPENDS "${NX_GAME_DIR}/*.cpp")
 list(APPEND NX_RUNTIME_SOURCES ${NX_GAME_SOURCES})
@@ -189,19 +170,8 @@ if(ANDROID)
     target_compile_options(${NX_GAME} PRIVATE -fvisibility=hidden -fno-semantic-interposition -march=armv8.2-a+crypto)
     # The glue's ANativeActivity_onCreate must be exported. 16 KB page alignment: Android 15+ devices with 16 KB pages.
     target_link_options(${NX_GAME} PRIVATE -u ANativeActivity_onCreate -Wl,-z,max-page-size=16384)
-elseif(APPLE)
-    # macOS: SDL3 (window, input, audio) and the Vulkan loader + MoltenVK from Homebrew
-    # (brew install sdl3 vulkan-headers vulkan-loader molten-vk).
-    find_package(SDL3 REQUIRED CONFIG)
-    find_path(NX_VULKAN_INCLUDE vulkan/vulkan.h HINTS /opt/homebrew/include /usr/local/include)
-    add_executable(${NX_GAME} ${NX_RUNTIME_SOURCES} runtime/src/platform_mac.cpp runtime/src/memguard_mac.cpp)
-    target_include_directories(${NX_GAME} PRIVATE runtime/include runtime/src "${NX_GAME_DIR}" "${NX_VULKAN_INCLUDE}")
-    target_link_libraries(${NX_GAME} PRIVATE game_main game_sdk SDL3::SDL3)
-    target_compile_options(${NX_GAME} PRIVATE -fvisibility=hidden)
-    # The executable loads near 0x1_0000_0000, below the guest ranges (0x40_0000_0000 and up). The game runs on its
-    # own thread with a 64 MiB stack (platform_mac.cpp), so the main thread's stack size does not matter.
 elseif(UNIX)
-    # Linux: SDL3 (window, input, audio) and the system Vulkan loader, as on macOS. SDL3 from the distribution or a
+    # Linux: SDL3 (window, input, audio) and the system Vulkan loader. SDL3 from the distribution or a
     # local build (-DCMAKE_PREFIX_PATH=<its install prefix>).
     find_package(SDL3 REQUIRED CONFIG)
     # AP_LINUX_PREFLIGHT (apply_linux_preflight.py): a static SDL3 (vcpkg) built without the Wayland / X11 headers has
@@ -266,7 +236,7 @@ else()
     target_compile_definitions(${NX_GAME} PRIVATE _CRT_SECURE_NO_WARNINGS _SILENCE_CXX20_U8PATH_DEPRECATION_WARNING)
     if(MSVC)
         # Keep host allocations low so the guest ranges (0x40_0000_0000..0x70_0000_0000) are always free; a big
-        # main-thread stack (recompiled calls nest deeply); a link map for tools/symbolize.py.
+        # main-thread stack (recompiled calls nest deeply); a link map for tools/dev/symbolize_any.py.
         target_link_options(${NX_GAME} PRIVATE /STACK:67108864 /HIGHENTROPYVA:NO /MAP)
     endif()
 endif()

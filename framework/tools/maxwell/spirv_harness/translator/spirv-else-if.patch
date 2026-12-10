@@ -1,6 +1,6 @@
 Ryujinx SPIR-V back end: emit "else if" chains (AstBlockType.ElseIf) as nested selections.
 Without this, the false edge of the If before an ElseIf goes straight to the merge block and every
-ElseIf/Else after it becomes unreachable code. See docs/nvn/TRANSLATOR.md, "else if chains".
+ElseIf/Else after it becomes unreachable code.
 Applied at build time by translator/Ryujinx.Graphics.Shader.csproj to a copy in private/build; the
 checkout in private/third_party stays untouched. The Ryujinx code in the context lines is MIT.
 

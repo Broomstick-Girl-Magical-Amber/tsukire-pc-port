@@ -1,4 +1,4 @@
-"""Instructions first needed by SDK 16 (Super Mario Bros. Wonder): AdvSIMD pairwise, reductions and rounding forms,
+"""Instructions first needed by SDK 16: AdvSIMD pairwise, reductions and rounding forms,
 exclusive pairs, ARMv8.1 LSE atomics and the crypto extension. Mixed into emit.Emitter; the helpers it calls
 (vinfo, v_bin, widen, narrow, vldst, mem_ops, regop) live there, the C++ side in runtime/include/nx/cpu.h."""
 import re

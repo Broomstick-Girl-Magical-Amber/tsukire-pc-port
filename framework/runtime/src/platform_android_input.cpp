@@ -1,7 +1,7 @@
 #include <cstdlib>
 // Android host (NativeActivity): memory (mmap at fixed addresses), pthreads, the app's window (ANativeWindow),
 // game controllers + touch, AAudio, the Vulkan loader and android surface, a signal crash handler and
-// android_main. Game data lives in the app's external files dir (see docs/ANDROID.md):
+// android_main. Game data lives in the app's external files dir:
 //   <files>/analysis/{main,sdk}.bin   module images (tools/nso2bin.py)
 //   <files>/extract/romfs/...         the RomFS
 //   <files>/user/...                  saves
@@ -635,7 +635,7 @@ void read_pad(PadState& p) {
             float dx = (t.x - t.x0) / radius, dy = (t.y - t.y0) / radius;
             p.lx = int32_t(std::clamp(dx, -1.f, 1.f) * kStickMax);
             p.ly = int32_t(std::clamp(-dy, -1.f, 1.f) * kStickMax);
-            // A drawn layout's stick pushed nearly all the way holds Y too (Wonder: dash), so running needs no second
+            // A drawn layout's stick pushed nearly all the way holds Y too, so running needs no second
             // thumb on the right side.
             if (drawn && std::abs(dx) > 0.85f) p.buttons |= kY;
         } else {

@@ -1,4 +1,4 @@
-// NVN shader stages -> offline-translated SPIR-V (nvn_shaders.h, docs/nvn/TRANSLATOR.md "Runtime side").
+// NVN shader stages -> offline-translated SPIR-V (nvn_shaders.h).
 //
 // The meaning of each binding comes from the translator's own naming and numbering (Ryujinx.Graphics.Shader,
 // Translation/ResourceManager.cs): uniform buffers are "<stage>_c<k>" at binding stageSlot * 18 + 1 + k, storage

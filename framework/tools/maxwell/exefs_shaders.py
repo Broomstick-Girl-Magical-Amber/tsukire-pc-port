@@ -2,10 +2,10 @@
 """NVN shaders built into the executable (not in any RomFS container): find them and extract them like
 containers.py --extract --unique, so the SPIR-V harness translates them with the rest (group `exefs`).
 
-Wonder's main carries 34 such code blocks (dialog glyph shaders among them, docs/nvn/TRANSLATOR.md). Code blocks
+The main of a game can carry such code blocks (dialog glyph shaders among them). Code blocks
 and control sections are found by their magics (0x12345678/9 + 0x2c zero bytes; 0x98761234) in the flat image
 that tools/nso2bin.py writes. A block has no pointer to its control section here, so each block is paired with a
-control section whose fields describe it exactly (docs/nvn/SHADERS.md, "The code block"): code size +0x704,
+control section whose fields describe it exactly: code size +0x704,
 program start +0x708 (0x30 / 0x100 compute), program length +0x6f8 (the program fills it, zeros after it),
 constant data +0x700/+0x6fc at the next 0x100 boundary, block size = constant data end rounded to 0x100. Several
 control sections can fit one block; the fields the translator reads (+0x6f8..+0x708, +0x748..+0x758) must then
@@ -15,7 +15,7 @@ Blocks that a RomFS container also holds (main embeds a few Ui2d shaders of the 
 manifest.tsv next to the output directory is read first, so run this after containers.py. In Wonder 1.0.0 that
 leaves exactly the 34 of the reference set (5 found blocks are layout shaders; 1 ambiguous one is skipped).
 
-Usage: python tools/maxwell/exefs_shaders.py <main.bin> --extract private/wonder/shaders_extracted/exefs
+Usage: python tools/maxwell/exefs_shaders.py <main.bin> --extract private/shaders_extracted/exefs
 """
 import hashlib
 import os

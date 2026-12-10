@@ -1,7 +1,7 @@
 // nn::audio AudioOut at the API level. FMOD (inside main) mixes s16 stereo 48 kHz into AudioOutBuffers and appends
 // them; a player thread hands each one to the platform's audio device (XAudio2 / AAudio / SDL3) and gives it back to
 // the game (released + system event signalled) when it has been played, so the device clock paces FMOD's mixer.
-// Without a device the same pacing runs on a timer. Audio input reports no devices. SDK 16 games (Wonder) use the
+// Without a device the same pacing runs on a timer. Audio input reports no devices. SDK 16 games use the
 // AudioRenderer instead, rendered in process; its final mix goes to the same device (see below).
 #include <algorithm>
 #include <chrono>
@@ -219,7 +219,7 @@ void ListAudioIns(CPU& c) { c.x[0] = 0; }
 void audio_in_fail(CPU& c) { c.x[0] = (1u << 9) | 153u; }  // audio: not found
 void zero(CPU& c) { c.x[0] = 0; }
 
-// SDK 16 (Super Mario Bros. Wonder): the AudioRenderer. The sdk carries the renderer's server side too and can
+// SDK 16: the AudioRenderer. The sdk carries the renderer's server side too and can
 // reach it in process ("direct function call") instead of over IPC to audren:u: hand out that one.
 // Both return nn::sf::SharedPointer<IAudioRendererManager> through x8.
 void CreateAudioRendererManagerByHipc(CPU& c) {
@@ -254,7 +254,7 @@ uint64_t sdk_base() {
     return base;
 }
 
-// What moves between SDK versions: found by symbol when the sdk exports it, else the SDK 16.2 (Wonder) values above.
+// What moves between SDK versions: found by symbol when the sdk exports it, else the SDK 16.2 values above.
 uint64_t renderer_vtable() {
     static uint64_t v = [] {
         uint64_t s = find_symbol(
@@ -389,14 +389,14 @@ std::mutex g_render_system;
 // "initialize" status rides on exactly one of them. Our render thread signals the game's audio event every 5 ms
 // whether or not it rendered since the last update, so a sound thread that fell behind updated twice in a row, the
 // second update overwrote the status, and the next render applied a LightLimiter whose state was never initialized
-// (null pointers in ApplyLightLimiterEffect, an intermittent crash at startup; docs/nvn/DEBUG.md #28). An update
+// (null pointers in ApplyLightLimiterEffect, an intermittent crash at startup). An update
 // now waits (at most 1 s, outside the lock) until a render ran since the previous one.
 std::mutex g_pace_lock;
 std::condition_variable g_pace_cv;
 uint64_t g_renders = 0, g_renders_at_update = ~0ull;
 
 // AP_AUDIO_PACE (apply_audio_pace.py): only an update that changes the effects waits for a render.
-// - The limiter's "initialize" status (DEBUG.md #28) is part of the effect's parameters, which the game sends in the
+// - The limiter's "initialize" status is part of the effect's parameters, which the game sends in the
 //   effects section of every update's input. An update whose effects are byte for byte those of the previous update
 //   writes the same bytes again: it cannot overwrite a status no render has used, so it does not wait.
 // - Before, every update waited. The game updates from two threads (its main thread, the one that presents, and
@@ -501,7 +501,7 @@ void AudioRenderSystemUpdate(CPU& c) {
     std::lock_guard lk(g_render_system);
     call(c, real);
     // Counted after the update, under the render lock (renders count themselves under it too): a render that began
-    // before this update and ended after it no longer passes for one that used it (the limiter crash, DEBUG-2 #74).
+    // before this update and ended after it no longer passes for one that used it (the limiter crash).
     std::lock_guard pk(g_pace_lock);
     g_renders_at_update = g_renders;
 }

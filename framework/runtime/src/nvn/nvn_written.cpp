@@ -1,4 +1,4 @@
-// Compute results within a submit (docs/nvn/GLITCH-PLAN.md G5). A storage buffer a compute shader writes is a copy in
+// Compute results within a submit. A storage buffer a compute shader writes is a copy in
 // the upload buffer, written back to guest memory once the submit completed. Each binding used to get a copy of its
 // own: later draws and dispatches of the submit read the guest bytes from before the dispatch, two dispatches writing
 // one buffer overwrote each other at write-back, and indirect dispatch arguments were read before the GPU wrote them.
@@ -301,7 +301,7 @@ namespace nx::nvn {
 
 // A bound storage range is often larger than what the shader writes, and the game's recording thread writes the
 // rest of those buffers while the submit is replayed. Copying the whole range back put stale bytes over them: meshes
-// exploded into beams and a band of stretched triangles at the horizon, for the rest of the run (DEBUG.md #56). Only
+// exploded into beams and a band of stretched triangles at the horizon, for the rest of the run. Only
 // the words the GPU changed go back. NX_WRITE_BACK_WHOLE=1: the old whole-range copy.
 void apply_write_back(const WriteBack& w) {
     static const bool whole = std::getenv("NX_WRITE_BACK_WHOLE") != nullptr;

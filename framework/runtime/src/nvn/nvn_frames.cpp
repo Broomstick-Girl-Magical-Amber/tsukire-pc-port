@@ -1,5 +1,4 @@
-// Submits that are not waited for (the design, and what stays synchronous and why:
-// private/wonder/patches/async_submit.md). The synchronous path waits for every submit's fence before returning to
+// Submits that are not waited for. The synchronous path waits for every submit's fence before returning to
 // the game, so the submitting thread stalls for the whole GPU time of each frame. Here a submit or a present takes one
 // of a few slots (command buffers, fences, descriptor pool, the stretch of the upload ring its replay filled, the
 // compute results to copy back) and returns once queued. A slot is retired (its fences waited, 2 s at most, as the
@@ -8,7 +7,7 @@
 // Replays copy everything the GPU reads from guest memory into the ring at submit time, so the game may change its
 // memory while a submit runs. Only compute results flow back (write-backs). Two modes use the slots:
 //
-// NX_PIPELINED (the default since DEBUG.md #61; docs/nvn/PERF-PLAN.md step 3): "pipelined fences". The
+// NX_PIPELINED (the default since): "pipelined fences". The
 // replay and vkQueueSubmit stay on the submitting thread; the fence of the frame's work is not waited for. A submit
 // with dispatches is split after its last DispatchCompute into two command buffers: the first part is queued at the
 // split, while the rest is still being replayed, and only its fence is waited for, after the rest is queued. Its
@@ -18,7 +17,7 @@
 // g_max_replays submits are in flight (the oldest is waited for before another is queued).
 // NX_PIPELINED_NO_SPLIT=1: no split (a submit with write-backs is waited for whole).
 //
-// Chunks (docs/nvn/android-perf/PLAN.md R1): a submit's replay is also queued in parts while it is recorded, at the
+// Chunks: a submit's replay is also queued in parts while it is recorded, at the
 // first point with no render pass open after NX_SUBMIT_CHUNK_DRAWS draws (at twice that, a pass is ended for it), so
 // the GPU starts on a frame a few milliseconds into its replay instead of at its end (or at the split). At most
 // kMaxParts command buffers per submit; each begins with the barrier that orders it after everything queued before.
@@ -93,14 +92,14 @@ struct Stats {
     uint64_t submits = 0, splits = 0, waited_first = 0, waited_whole = 0, throttled = 0, first_ns = 0, replay_ns = 0;
     uint64_t chunks = 0;
 } g_stats;
-// A command pool per slot, reset whole when the slot is taken again (PHASE3.md C2): resetting each part's command
+// A command pool per slot, reset whole when the slot is taken again: resetting each part's command
 // buffer was 6-9% of the replay thread on Adreno (it frees the driver's per-pass objects). NX_CB_RESET=1: as before.
 bool g_slot_pools = false;
 uint64_t g_chunk_draws = 0;           // NX_SUBMIT_CHUNK_DRAWS (frame_init); 0: no chunks
 bool g_chunking = false;              // this submit is chunked (frame_plan_split)
 uint64_t g_chunk_from = UINT64_MAX;   // the draw count at the last part's start (UINT64_MAX: the next call's)
 std::atomic<uint64_t> g_game_waits{0}, g_game_wait_ns{0};
-uint64_t g_staging_count = 0, g_staging_bytes = 0;  // staging_alloc's buffers, per log period (PHASE4.md U1)  // the game's waits that blocked (NX_ASYNC_GPU only)
+uint64_t g_staging_count = 0, g_staging_bytes = 0;  // staging_alloc's buffers, per log period  // the game's waits that blocked (NX_ASYNC_GPU only)
 
 // The upload ring (the synchronous path's upload buffer). Positions only grow; position p is byte p % size. What
 // lies before g_tail belongs to retired submits; g_begin is where the submit being recorded started.
@@ -116,7 +115,7 @@ std::vector<std::tuple<uint64_t, VkBuffer, VkDeviceMemory>> g_staging;  // stagi
 // GPU-written images of destroyed textures, kept a few submits for a new texture over the same memory with the same
 // shape. Wonder re-creates ~180 NVNtexture objects per frame over the same render-target memory: each got a new
 // image, and its first draw ended the render pass to set it up (most of the ~300 passes per frame, each reloading
-// and storing its targets; docs/nvn/DEBUG.md #34).
+// and storing its targets).
 struct ReuseKey {
     uint64_t memory = 0;
     uint32_t format = 0, width = 0, height = 0, depth = 0, levels = 0, target = 0, samples = 0, swizzle = 0;
@@ -177,7 +176,7 @@ bool retire_oldest() {
     wait_fences(fences, queued_fences(*s, kMaxParts, fences));
     gpu_busy_retired(uint32_t(s - g_slots), s->queued);  // NX_GPU_PROFILE=3
     apply_write_backs(*s);
-    // Its command and descriptor pools: reset on the janitor thread (PHASE4.md C2b), or here (NX_JANITOR=0).
+    // Its command and descriptor pools: reset on the janitor thread, or here (NX_JANITOR=0).
     if (janitor_on()) {
         s->reset_done.store(false, std::memory_order_relaxed);
         janitor_run([s] {
@@ -300,9 +299,9 @@ VkCommandBuffer next_part(Slot& s) {
 
 }  // namespace
 
-// On by default on macOS only (course 1-1 headless: ~50 -> ~59 fps there; DEBUG.md #61): MoltenVK encodes Metal inside
+// On by default on macOS only (course 1-1 headless: ~50 -> ~59 fps there): MoltenVK encodes Metal inside
 // vkQueueSubmit, which is what the overlap hides. With native drivers (Windows, NVIDIA) the synchronous path played
-// at 58 fps against 40 and had none of the exploded meshes the pipelined one shows in course 1-1 (DEBUG-2 #76).
+// at 58 fps against 40 and had none of the exploded meshes the pipelined one shows in course 1-1.
 // NX_PIPELINED=0: synchronous; 1..4: pipelined, that many submits in flight (2 at least). NX_ASYNC_GPU wins.
 bool pipelined() {
     static const bool on = [] {
@@ -312,8 +311,8 @@ bool pipelined() {
         return !e || std::atoi(e) > 0;
 #else
         // An integrated GPU shares the CPU's memory and is the long side of a frame: with the fences not waited for,
-        // the Intel UHD went from 26.2 to 31.3 fps docked and 37.8 to 40.1 at 720p in the Flower Kingdom intro
-        // (docs/nvn/studies/intel-igpu-1710.md). Pipelined is the default there; NX_PIPELINED=0 turns it off.
+        // the Intel UHD went from 26.2 to 31.3 fps docked and 37.8 to 40.1 at 720p in the Flower Kingdom intro.
+        // Pipelined is the default there; NX_PIPELINED=0 turns it off.
         if (!e) return gpu_is_integrated();
         return std::atoi(e) > 0;
 #endif
@@ -640,7 +639,7 @@ Texture::~Texture() {
 }
 
 // A host-visible buffer of its own for one big texture upload: the ring is 256 MB, and a scene load with ASTC decoded
-// to RGBA8 staged 312 MB in one submit, wrapping over its own data before the GPU had copied it (DEBUG-2 #72). Freed
+// to RGBA8 staged 312 MB in one submit, wrapping over its own data before the GPU had copied it. Freed
 // once the submit being recorded is retired (as images in the grave). Falls back to the ring if allocation fails.
 Upload staging_alloc(uint64_t size) {
     g_staging_count++, g_staging_bytes += size;
@@ -674,7 +673,7 @@ std::shared_ptr<GpuImage> reuse_image(const Texture& t) {
     // old render, and swizzle/alpha_from_r come from the old texture (review of #34). The pass breaks it avoided came
     // mostly from destroyed pool textures (fixed separately).
     // On by default (NX_IMAGE_REUSE=0 turns it off): the course's player samples AO/ambient targets of a destroyed
-    // texture object two frames later (DEBUG.md #39); without the reused image they were black (a dark Mario).
+    // texture object two frames later; without the reused image they were black (a dark Mario).
     static const bool off = [] {
         const char* e = std::getenv("NX_IMAGE_REUSE");
         return e && e[0] == '0';

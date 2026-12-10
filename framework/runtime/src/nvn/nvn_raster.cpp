@@ -1,4 +1,4 @@
-// NVN rasterizer state the game sets on the command buffer rather than in a state object (docs/NVN.md, N6): stencil
+// NVN rasterizer state the game sets on the command buffer rather than in a state object: stencil
 // reference and masks, polygon offset, depth bounds and depth clamp. Recorded here (they were trace stubs, so the
 // stencil reference stayed 0 and polygon offset was never applied), kept in the replay state, and applied to each
 // draw as Vulkan dynamic state (stencil, depth bias) or through the pipeline key (depth clamp).
@@ -66,7 +66,7 @@ float equal_slack_units() {
 // keeps the pre-pass's clear (black silhouettes, black/white wedges on slopes). A bias toward the camera of a few
 // units, plus one per unit of slope, covers that; it lets through only what lies within that distance of the
 // surface the pre-pass kept.
-// GREATER without depth writes is the same case the other way (DEBUG-2.md #65): the world map's "behind scenery"
+// GREATER without depth writes is the same case the other way: the world map's "behind scenery"
 // silhouette draws the player again with GREATER after the G-buffer wrote it with LESS, and must fail where the player
 // is visible. With the two vertex shaders a few ulps apart it passed over the whole player (a flat purple figure, no
 // Luigi). The same bias toward the camera makes those ties fail. Off unless NX_GREATER_SLACK=1: it did not bring the

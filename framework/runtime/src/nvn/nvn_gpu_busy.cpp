@@ -1,4 +1,4 @@
-// The GPU's busy time per frame at the real load (NX_GPU_PROFILE=3; docs/nvn/android-perf/PHASE4.md G0). The per-pass
+// The GPU's busy time per frame at the real load (NX_GPU_PROFILE=3). The per-pass
 // profile (NX_GPU_PROFILE=1, nvn_debug.cpp) waits for every submit, so the GPU idles between frames and its clock
 // drops: it measured a slower GPU than the game runs on. Here each queued part of a submit or present gets a timestamp
 // at its start and its end in its slot's own query pool, and the results are read when the slot is retired (its

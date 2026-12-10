@@ -1,7 +1,7 @@
 // Linux host (x86-64): memory (mmap at fixed addresses), pthreads, an SDL3 window with an SDL-made Vulkan surface
 // (X11 or Wayland, whichever SDL picked), SDL3 gamepad + keyboard, SDL3 audio, a signal crash handler and main.
 //
-// Same shape as platform_mac.cpp: main() starts the game (nx::boot) on its own thread and then runs the SDL event
+// main() starts the game (nx::boot) on its own thread and then runs the SDL event
 // loop. Anything that touches the window (creating it, its Vulkan surface) is done on the main thread; the game's
 // threads ask for it and wait. Input is sampled on the main thread into a snapshot read_pad() copies.
 //
@@ -625,7 +625,7 @@ void* vulkan_get_instance_proc_addr() {
 }
 
 // The window system's surface extension (VK_KHR_xlib_surface, VK_KHR_wayland_surface, ...): SDL lists it next to
-// VK_KHR_surface, which vk_bridge.cpp adds by itself.
+// VK_KHR_surface, which the runtime adds by itself.
 const char* vulkan_surface_extension() {
     static const char* ext = [] {
         const char* found = "VK_KHR_xlib_surface";

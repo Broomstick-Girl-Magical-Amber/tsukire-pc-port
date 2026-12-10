@@ -1,4 +1,4 @@
-// Clip-space depth -1..1 in the vertex shader (docs/nvn/DEBUG-2.md #67). NVN depth mode 0 (what Wonder uses) puts
+// Clip-space depth -1..1 in the vertex shader. NVN depth mode 0 (what Wonder uses) puts
 // clip z in -w..w, Vulkan in 0..w. VK_EXT_depth_clip_control is meant to take the difference, but on MoltenVK the world
 // map's depth linearization read half the distance (the stored depth was clip z as is): the player composite then took
 // the player for hidden behind the scenery (a flat silhouette, issue #50). What Ryujinx does without the extension is
@@ -113,7 +113,7 @@ bool patch_clip_z(const std::vector<uint32_t>& in, std::vector<uint32_t>& out) {
 }
 
 // NVN depth mode 0 puts clip-space z in -w..w. MoltenVK offers VK_EXT_depth_clip_control, but the world map's depth
-// linearization read half the distance (issue #50, DEBUG-2.md #67). NX_CLIP_Z_PATCH=1: the extension is not used and
+// linearization read half the distance (issue #50). NX_CLIP_Z_PATCH=1: the extension is not used and
 // the vertex shaders map z themselves (nvn_spirv_clip.cpp). (Doing it with the viewport depth range instead clipped
 // every 2D pass with z below 0: black frames.)
 bool depth_remap() {

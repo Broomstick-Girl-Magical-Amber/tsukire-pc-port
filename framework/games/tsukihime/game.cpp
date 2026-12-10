@@ -1,5 +1,5 @@
 ﻿// Tsukihime -A piece of blue glass moon- (01001DC01486A000): lo que el runtime necesita saber del juego.
-// Graficos por NVN (como Wonder). Video por movie:: (hle_movie.cpp + movie_core.cpp, FFmpeg).
+// Graficos por NVN. Video por movie:: (hle_movie.cpp + movie_core.cpp, FFmpeg).
 // Shaders compilados en ejecucion por glslc: pendiente (por ahora los imports glslc* caen en stubs con log).
 #include <nx/game.h>
 #include <nx/runtime.h>

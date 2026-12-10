@@ -1,4 +1,4 @@
-// Block-linear untiling test (runtime/src/nvn/nvn_tiling.cpp, docs/nvn/TILING.md). Standalone:
+// Block-linear untiling test (runtime/src/nvn/nvn_tiling.cpp). Standalone:
 //   clang++ -std=c++20 -O2 -Iruntime/src/nvn tests/tiling_test.cpp runtime/src/nvn/nvn_tiling.cpp -o <out>
 //
 //   tiling_test --selftest

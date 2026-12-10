@@ -81,8 +81,7 @@ try {
                 default { 'games\tsukihime_common\romfs_direct.cpp' }
             }
             if (-not (Select-String -LiteralPath (Under $fw $file) -SimpleMatch $m -Quiet)) {
-                $p = 'apply_' + ($m -replace '^AP_', '').ToLower() + '.py'
-                Fail "the framework does not have $m ($file): apply tools\patches\$p"
+                Fail "the framework does not have $m ($file), the tree does not match this script. Copy the repository again"
             }
         }
         $cn = FindCmakeNinja $sdkDir $Root

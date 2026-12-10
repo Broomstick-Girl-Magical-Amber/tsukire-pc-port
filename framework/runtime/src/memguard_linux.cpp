@@ -1,4 +1,4 @@
-// Memory guard (Linux), as memguard_mac.cpp: the process's resident memory (/proc/self/statm; the guest heap, host
+// Memory guard (Linux): the process's resident memory (/proc/self/statm; the guest heap, host
 // allocations and what the GPU driver maps into us) is checked every 250 ms; past NX_MEM_LIMIT_GB (default 8) the
 // process ends at once, so a leak can never push the machine into swap until it freezes. The footprint is logged
 // every 30 s so growth shows early.

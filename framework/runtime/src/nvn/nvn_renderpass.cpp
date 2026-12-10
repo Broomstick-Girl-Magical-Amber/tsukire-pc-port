@@ -1,4 +1,4 @@
-// Render pass and framebuffer objects instead of dynamic rendering (docs/nvn/android-perf/PHASE3.md C1). On Adreno,
+// Render pass and framebuffer objects instead of dynamic rendering. On Adreno,
 // vkCmdBeginRendering makes a render pass and a framebuffer of its own on every call (an allocation, a memset, and
 // their release in the command buffer's reset): ~57 us per pass, ~3.6 ms of the replay per course frame at ~64
 // passes. Here both are made once and kept: a render pass per (formats, load operations), a framebuffer per (views,

@@ -24,7 +24,7 @@ bool check(VkResult r, const char* what) {  // as nvn_vk.cpp's
 }
 
 // Whether the device can make this image. An unsupported format or usage is undefined behaviour in vkCreateImage:
-// NVIDIA's driver divided by zero on one (WINDOWS-PLAN.md). Usages the device refuses (storage, attachment) are
+// NVIDIA's driver divided by zero on one. Usages the device refuses (storage, attachment) are
 // dropped first; a format it cannot make at all is logged once and the texture gets no image (the dummy).
 bool image_supported(VkImageCreateInfo& ci, uint32_t nvn_format) {
     auto ok = [&] {
@@ -70,7 +70,7 @@ bool image_supported(VkImageCreateInfo& ci, uint32_t nvn_format) {
 // Arrays and cube maps keep their layer count in the builder's depth.
 // Live textures over the same storage share one image: the game renders through one NVNtexture and samples the same
 // memory through another (UI capture and blur chains, agl filters). With an image per object the sampled one was a
-// stale upload of guest memory: no blur behind the menus, missing UI masks (docs/nvn/DEBUG.md #36).
+// stale upload of guest memory: no blur behind the menus, missing UI masks.
 struct StorageKey {
     uint64_t memory = 0;
     uint32_t format = 0, width = 0, height = 0, depth = 0, levels = 0, target = 0, samples = 0, swizzle = 0;
@@ -128,7 +128,7 @@ GpuImage* image_of(uint64_t guest) {
     img->layers = is3d ? 1 : (array || cube) ? depth : 1;
     img->depth = is3d ? depth : 1;
     if (cube && img->layers < 6) img->layers = 6;
-    // NVN takes more levels than the size allows (a 1x1 texture with 5), Metal aborts on it (DEBUG.md #27).
+    // NVN takes more levels than the size allows (a 1x1 texture with 5), Metal aborts on it.
     uint32_t largest = std::max({img->width, img->height, img->depth}), fit = 1;
     while (largest >>= 1) fit++;
     img->levels = std::min(img->levels, fit);
@@ -154,10 +154,10 @@ GpuImage* image_of(uint64_t guest) {
     // 3D textures are rendered one slice at a time (a colour-grading LUT): 2D views of a slice need this flag
     // (Metal otherwise refuses a 2D view of a 3D texture).
     ci.flags = cube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : is3d ? VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT : 0;
-    // Colour images may be viewed in another format of the same size (an sRGB view of RGBA8, docs/nvn/DEBUG.md #29).
+    // Colour images may be viewed in another format of the same size (an sRGB view of RGBA8).
     // With ubwc_flags (Android): only where a view can differ, and with the list of those formats, as Adreno keeps
-    // its framebuffer compression (UBWC) on an image whose views are listed; MUTABLE_FORMAT alone turns it off
-    // (docs/nvn/android-perf/PHASE4.md G1a). In every run the only reinterpretation was RGBA8 viewed as sRGB.
+    // its framebuffer compression (UBWC) on an image whose views are listed; MUTABLE_FORMAT alone turns it off.
+    // In every run the only reinterpretation was RGBA8 viewed as sRGB.
     VkFormat listed[2] = {};
     VkImageFormatListCreateInfo list{VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO};
     img->mutable_format = aspect == 0 && !img->alpha_from_r;

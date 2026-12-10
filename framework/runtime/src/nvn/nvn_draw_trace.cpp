@@ -1,4 +1,4 @@
-// Draw traces (docs/nvn/DEBUG.md): NX_TRACE_DRAWS=<first draw> logs draws with their shaders, targets, textures and
+// Draw traces: NX_TRACE_DRAWS=<first draw> logs draws with their shaders, targets, textures and
 // state; NX_TRACE_TARGET, NX_TRACE_FS_HASH, NX_TRACE_COUNT select them; NX_TRACE_VS_BLOCKS and NX_TRACE_GLYPHS add
 // uniform blocks and glyph records. Moved out of nvn_draw.cpp, which calls trace_draw() after every draw.
 #include <algorithm>
@@ -175,7 +175,7 @@ bool snap_follow(const Targets& t, const ShaderInfo* vs, const ShaderInfo* fs, c
     return !nosnap;
 }
 
-// NX_FRAME_SIG=1 (DEBUG-2 #92): per presented frame, the number of draws, a hash of their fragment shaders in order,
+// NX_FRAME_SIG=1: per presented frame, the number of draws, a hash of their fragment shaders in order,
 // and every small non-indexed draw (fullscreen passes): fragment shader, colour target, a hash of its fragment
 // uniform blocks. Frames that render differently from their neighbours stand out in the log.
 struct FrameSig {

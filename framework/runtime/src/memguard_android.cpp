@@ -1,8 +1,8 @@
-// Memory guard (Android), as memguard_mac.cpp: the process's memory is checked every 250 ms, logged every 30 s, and
+// Memory guard (Android): the process's memory is checked every 250 ms, logged every 30 s, and
 // past the limit the process ends at once, before the low-memory killer takes it (or the phone thrashes). The limit is
 // NX_MEM_LIMIT_GB (config.txt), else 60% of the phone's RAM.
 //
-// What it reads (NX_MEMGUARD, docs/nvn/android-perf/PHASE4.md H0/H1):
+// What it reads (NX_MEMGUARD):
 //   statm (default)  resident pages from /proc/self/statm: the kernel's counters, no page-table walk. Resident >= Pss,
 //                    so the guard stays on the safe side.
 //   smaps            Pss from /proc/self/smaps_rollup, as before. That read walks every page-table entry of the

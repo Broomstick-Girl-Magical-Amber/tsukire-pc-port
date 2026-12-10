@@ -66,7 +66,7 @@ void trace_nan_write_back(const uint8_t* from, const uint8_t* to, uint64_t size)
 // end with its reason, clears deferred or done in the pass), each with its colour target 0 and depth.
 void trace_pass(const char* what, const Targets& t, uint32_t a, uint32_t b);
 using TexBindings = std::vector<std::pair<const ShaderInfo*, const DescriptorBinding*>>;
-// NX_TRACE_DRAWS & co (docs/nvn/DEBUG.md): logs a replayed draw with its state, when the switches select it.
+// NX_TRACE_DRAWS & co: logs a replayed draw with its state, when the switches select it.
 void trace_draw(const Targets& t, uint32_t mode, bool indexed, const Cmd& c, const ShaderInfo* vs,
                 const ShaderInfo* fs, const TexBindings& tex_bindings, const std::vector<uint64_t>& handles);
 
@@ -85,7 +85,7 @@ Upload dedup_upload(const uint8_t* p, uint64_t size, uint64_t padded, uint64_t a
 void dedup_reset();                                     // at each submit
 void dedup_invalidate(const uint8_t* p, uint64_t size);  // guest bytes written during the replay
 void dedup_log();
-// nvn_written.cpp: compute results within a submit (docs/nvn/GLITCH-PLAN.md G5), one copy per written guest range.
+// nvn_written.cpp: compute results within a submit, one copy per written guest range.
 bool written_separate();  // NX_COMPUTE_SEPARATE=1: a copy per binding, as before
 // A dispatch's storage binding it writes: the range's copy (made, reused or merged), kAlign aligned.
 Upload written_bind(VkCommandBuffer cb, const uint8_t* p, uint64_t size, uint64_t padded);
@@ -107,7 +107,7 @@ bool draw_inputs(VkCommandBuffer cb, const ShaderInfo* vs, bool indexed, const C
 // NX_CHECK_VERTS=1: logs draws that fetch vertices or instances past their bound vertex buffer range (debugging).
 void check_vertex_ranges(const ShaderInfo* vs, const ShaderInfo* fs, bool indexed, const Cmd& c, const DrawInputs& in);
 
-// nvn_sets.cpp: the descriptor sets of a draw or dispatch, and the replay's CPU shortcuts (docs/nvn/PERF-PLAN.md).
+// nvn_sets.cpp: the descriptor sets of a draw or dispatch, and the replay's CPU shortcuts.
 // NX_DRAW_SLOW=1 turns every shortcut off, for bisecting; letters instead of 1 pick them: m the scratch memory kept
 // from draw to draw, e empty descriptor sets not allocated, h the submit's handle cache, s state the command buffer
 // already has not set again (nvn_draw.cpp), u uploads shared (indices, zero stream, support buffer, c[0]).

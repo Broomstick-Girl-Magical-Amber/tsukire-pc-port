@@ -484,7 +484,7 @@ def main():
         return 0
     for f in (SRC / "platform_android_input.cpp", GAME / "hle_hid_tsuki.cpp", GAME / "touch_menu_tsuki.cpp"):
         if not f.exists() or "AP_TOUCH_MENU" not in f.read_text(encoding="utf-8"):
-            print(f"FAIL: apply_touch_menu.py is not applied to {f} (or the file is missing)")
+            print(f"FAIL: the touch menu change is not in {f} or the file is missing")
             return 1
     fails = 0
     with tempfile.TemporaryDirectory() as t:

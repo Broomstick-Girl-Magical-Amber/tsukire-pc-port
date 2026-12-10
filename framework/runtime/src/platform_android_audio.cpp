@@ -1,7 +1,7 @@
 #include <cstdlib>
 // Android host (NativeActivity): memory (mmap at fixed addresses), pthreads, the app's window (ANativeWindow),
 // game controllers + touch, AAudio, the Vulkan loader and android surface, a signal crash handler and
-// android_main. Game data lives in the app's external files dir (see docs/ANDROID.md):
+// android_main. Game data lives in the app's external files dir:
 //   <files>/analysis/{main,sdk}.bin   module images (tools/nso2bin.py)
 //   <files>/extract/romfs/...         the RomFS
 //   <files>/user/...                  saves

@@ -419,7 +419,7 @@ uint64_t astc_decode_image(const uint8_t* blocks, uint32_t width, uint32_t heigh
         return bad;
     };
     // Big images over a few threads, by rows of blocks (each writes its own texel rows). The replay waits for them:
-    // a 2048x2048 6x5 texture took ~40 ms on one core (DEBUG-2 #75).
+    // a 2048x2048 6x5 texture took ~40 ms on one core.
     const uint64_t total = rows * bx;
     unsigned n = total >= 8192 ? std::min(6u, std::max(1u, std::thread::hardware_concurrency() / 2)) : 1u;
     if (n <= 1) return decode_rows(0, rows);

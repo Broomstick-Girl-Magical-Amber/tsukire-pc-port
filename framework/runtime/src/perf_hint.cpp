@@ -1,4 +1,4 @@
-// Performance hints (docs/nvn/ANDROID-PORT.md A5, DEBUG-2.md #84): on Android the threads that make a frame (the
+// Performance hints: on Android the threads that make a frame (the
 // game's render thread, which also replays NVN, and the presenting one) join an ADPF session (APerformanceHint,
 // Android 13+) with a 16.7 ms target, and each frame's duration is reported. The system then raises the big cores'
 // clocks when a frame runs late instead of guessing from load, which on phones keeps a steady 60 fps cooler and faster
@@ -69,7 +69,7 @@ bool g_dirty = false;
 // NX_GPU_TURBO=1 (an experiment, off by default): the Adreno kernel driver's power control off, so the GPU runs at its
 // highest clock (thermal limits still apply). The idea is libadrenotools' adrenotools_set_turbo (BSD-2-Clause); this
 // is written from the kernel's msm_kgsl UAPI: IOCTL_KGSL_SETPROPERTY (type 0x09, nr 0x32) with KGSL_PROP_PWRCTRL (0xE)
-// and the value 0. The 30-fps lock lowered the GPU clock and frames then took longer (MEASUREMENTS.md, phase 4).
+// and the value 0. The 30-fps lock lowered the GPU clock and frames then took longer.
 // The setting outlives the process (the GPU stayed at its top clock with the game closed), so every start sets it:
 // off with NX_GPU_TURBO=1, back on (the driver's normal clock control) otherwise.
 void gpu_turbo() {

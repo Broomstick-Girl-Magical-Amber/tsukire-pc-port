@@ -1,7 +1,7 @@
 #include <cstdlib>
 // Android host (NativeActivity): memory (mmap at fixed addresses), pthreads, the app's window (ANativeWindow),
 // game controllers + touch, AAudio, the Vulkan loader and android surface, a signal crash handler and
-// android_main. Game data lives in the app's external files dir (see docs/ANDROID.md):
+// android_main. Game data lives in the app's external files dir:
 //   <files>/analysis/{main,sdk}.bin   module images (tools/nso2bin.py)
 //   <files>/extract/romfs/...         the RomFS
 //   <files>/user/...                  saves
@@ -188,9 +188,9 @@ void sleep_ns(int64_t ns) {
     nanosleep(&ts, nullptr);
 }
 
-// Wonder's job system yields after every job item and in its barriers (svc YieldThread; DEBUG.md #44). NX_YIELD=spin:
+// A job system yields after every job item and in its barriers (svc YieldThread). NX_YIELD=spin:
 // a short pause on the core instead of the scheduler (the main thread made ~52 voluntary context switches per frame
-// in course, PHASE3.md B5); unset or sched: sched_yield, as before.
+// in course); unset or sched: sched_yield, as before.
 void yield() {
     static const bool spin = [] {
         const char* e = std::getenv("NX_YIELD");
@@ -669,11 +669,6 @@ void request_immersive() {
 
 }  // namespace
 
-// Frames presented so far, for the launcher's FPS counter (GameActivity.nativeFrames, in the game's own process).
-extern "C" JNIEXPORT jlong JNICALL Java_io_github_belmantegu_wonderrecomp_GameActivity_nativeFrames(JNIEnv*, jclass) {
-    return jlong(nx::g_frame.load());
-}
-
 extern "C" JNIEXPORT void ANativeActivity_onCreate(ANativeActivity* activity, void* saved, size_t size) {
     g_activity = activity;
     if (g_ui_pipe[0] < 0 && pipe2(g_ui_pipe, O_NONBLOCK | O_CLOEXEC) == 0)
@@ -754,7 +749,7 @@ extern "C" void android_main(android_app* app) {
             setenv("NX_HANDHELD", "1", 0);
     }
     // The heap (scudo) zero-fills every allocation and gives freed pages back at once by default: in the replay, a
-    // memset under each allocation and madvise churn (docs/nvn/android-perf/PLAN.md, phase 2). NX_MALLOC_TUNE=0: as
+    // memset under each allocation and madvise churn. NX_MALLOC_TUNE=0: as
     // the system set it.
     if (const char* e = getenv("NX_MALLOC_TUNE"); !(e && e[0] == '0')) {
         int zero = mallopt(M_BIONIC_ZERO_INIT, 0), decay = mallopt(M_DECAY_TIME, 1);
@@ -764,7 +759,7 @@ extern "C" void android_main(android_app* app) {
     gpu_turbo();
     app->onAppCmd = on_cmd;
     app->onInputEvent = on_input;
-    // NX_SHOW_WHEN_LOCKED=1 (unattended test runs, tools/wonder_phone_course.sh): shown over the lock screen and turning
+    // NX_SHOW_WHEN_LOCKED=1 (unattended test runs): shown over the lock screen and turning
     // the screen on, as an alarm app; the phone itself stays locked.
     uint32_t flags = AWINDOW_FLAG_KEEP_SCREEN_ON | AWINDOW_FLAG_FULLSCREEN;
     if (const char* e = getenv("NX_SHOW_WHEN_LOCKED"); e && e[0] == '1')

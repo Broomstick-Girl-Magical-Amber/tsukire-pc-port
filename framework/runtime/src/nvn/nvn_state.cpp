@@ -1,4 +1,4 @@
-// NVN command buffers (docs/NVN.md, N6): binds, state objects and draws, recorded for nvn_draw.cpp to replay.
+// NVN command buffers: binds, state objects and draws, recorded for nvn_draw.cpp to replay.
 //
 // State objects are plain structs of the SDK driver; they are decoded here, while recording, through its getters
 // (the game reuses its structs right after binding them). Signatures from the game's call sites (nvn_trace.txt):

@@ -1,4 +1,4 @@
-// hle_hid_tsuki.cpp - nn::hid que Tsukihime importa y runtime/src/hle_hid.cpp no cubre (Wonder no las usa).
+// hle_hid_tsuki.cpp - nn::hid que Tsukihime importa y runtime/src/hle_hid.cpp no cubre.
 //
 // Va en games/tsukihime/ (el CMake del framework compila games/<juego>/*.cpp).
 // Sin esto, nn::hid::InitializeTouchScreen cae al codigo real del sdk, que habla por IPC con un servicio 'hid'

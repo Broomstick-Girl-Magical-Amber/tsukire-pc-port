@@ -1,4 +1,4 @@
-// NVN entry points (docs/NVN.md, phases N2-N3).
+// NVN entry points.
 //
 // The game links one NVN symbol, nvnBootstrapLoader, and asks it for nvnDeviceGetProcAddress; every other NVN
 // function is then fetched by name, the same shape as vkGetInstanceProcAddr. Both are HLE here. For each name:

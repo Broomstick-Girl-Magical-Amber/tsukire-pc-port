@@ -41,7 +41,7 @@ SYSREG_NZCV = 0xDA10
 
 import os as _os  # noqa: E402
 
-# AP_JT_FUERA: off unless NX_RECOMP_JT_FUERA=1 when the recompiler runs (per game: Wonder's output stays the
+# AP_JT_FUERA: off unless NX_RECOMP_JT_FUERA=1 when the recompiler runs (per game: the output of other games stays the
 # same). Jump-table cases outside the function become tail calls (goto_or_tail) instead of gotos to labels
 # that do not exist (Tsukihime global sdk+0x5c5164: an adr anchor became an entry, a case lands before it).
 _JT_FUERA = _os.environ.get("NX_RECOMP_JT_FUERA") == "1"

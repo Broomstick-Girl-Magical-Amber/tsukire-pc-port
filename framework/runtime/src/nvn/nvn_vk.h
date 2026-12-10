@@ -30,7 +30,7 @@ struct GpuImage {
     bool watch_copy = false;
     uint64_t filter_generation = 0;
     // Given texels by nvnTextureWriteTexels: those never reach guest memory here, so it is not uploaded from there
-    // again (a pool flush over it wiped the light probes' direction map, docs/nvn/DEBUG.md #49).
+    // again (a pool flush over it wiped the light probes' direction map).
     bool texels = false;
     VkComponentMapping swizzle{};  // for sampling (attachment views stay identity)
     bool storage = false;          // created with VK_IMAGE_USAGE_STORAGE_BIT (compute shaders write it)
@@ -103,7 +103,7 @@ Upload upload(const void* data, uint64_t size, uint64_t align);
 VkDescriptorSet descriptor_set(VkDescriptorSetLayout layout);
 VkDescriptorPool make_descriptor_pool();
 
-// A lost device or a submit running past 2 s: the process ends at once (docs/nvn/DEBUG.md #22).
+// A lost device or a submit running past 2 s: the process ends at once.
 [[noreturn]] void gpu_hung(const char* why);
 
 // A compute shader's storage buffer, copied back to guest memory once the submit completed: (upload copy, guest

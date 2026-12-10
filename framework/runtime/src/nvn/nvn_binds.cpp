@@ -1,4 +1,4 @@
-// NVN command-buffer binds and state setters beyond the single ones in nvn_state.cpp (docs/NVN.md, N6): the plural
+// NVN command-buffer binds and state setters beyond the single ones in nvn_state.cpp: the plural
 // forms (and their "Deferred" variants, which bind the same way here) record one single bind per element, so the
 // replay needs nothing new. Signatures from Wonder's call sites (nvn_trace.txt):
 //   BindTextures[Deferred](cmd, stage, first, count, const NVNtextureHandle*)
@@ -32,7 +32,7 @@ void bind_ranges(CPU& c, Cmd::Op op) {
 
 // The Deferred forms keep the array's address: the driver reads it when the commands are submitted, and Wonder fills
 // its (double-buffered) handle arrays after recording. Read at recording, the scene sampled the AO, ambient-light and
-// shadow textures of two frames earlier: dark actors, a white sky (docs/nvn/DEBUG.md #41).
+// shadow textures of two frames earlier: dark actors, a white sky.
 void BindTextures(CPU& c);
 void BindImages(CPU& c);
 void BindUniformBuffers(CPU& c);

@@ -337,7 +337,7 @@ static void window_thread(std::atomic<bool>* ready) {
     WNDCLASSW wc{};
     wc.lpfnWndProc = wndproc;
     wc.hInstance = GetModuleHandleW(nullptr);
-    const std::wstring cls = widen(nx::game::kInfo.title) + L"Recomp";  // tools/capture.ps1 finds the window by it
+    const std::wstring cls = widen(nx::game::kInfo.title) + L"Recomp";  // the window is found by it
     wc.lpszClassName = cls.c_str();
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
 #ifdef NX_WINDOW_ICON  // AP_WINDOW: the exe's icon 1 (games/<juego>/*.rc) on the window and the taskbar
@@ -577,7 +577,7 @@ uint64_t exe_va(void* p) { return uint64_t(p) - uint64_t(GetModuleHandleW(nullpt
 
 LONG WINAPI watch_handler(EXCEPTION_POINTERS* e) {
     if (e->ExceptionRecord->ExceptionCode != EXCEPTION_SINGLE_STEP || !g_watch) return EXCEPTION_CONTINUE_SEARCH;
-    nx::log("WATCH: %llx written (now %llx) at %s.exe+%llx (tools/symbolize.py)", (unsigned long long)g_watch,
+    nx::log("WATCH: %llx written (now %llx) at %s.exe+%llx (tools/dev/symbolize_any.py)", (unsigned long long)g_watch,
             (unsigned long long)nx::ld<uint64_t>(g_watch), nx::game::kInfo.id, (unsigned long long)exe_va(e->ExceptionRecord->ExceptionAddress));
     dump_guest(nx::current_cpu());
     static int hits = 0;
@@ -585,7 +585,7 @@ LONG WINAPI watch_handler(EXCEPTION_POINTERS* e) {
     return EXCEPTION_CONTINUE_EXECUTION;
 }
 
-// "<module>+<offset>" for a host code address; our own exe as the linker's VA (tools/symbolize.py reads the map).
+// "<module>+<offset>" for a host code address; our own exe as the linker's VA (tools/dev/symbolize_any.py reads the map).
 std::string host_where(uint64_t pc) {
     HMODULE m = nullptr;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -624,7 +624,7 @@ void host_backtrace(const CONTEXT& at) {
 LONG WINAPI crash_handler(EXCEPTION_POINTERS* e) {
     auto* r = e->ExceptionRecord;
     uint64_t info = r->NumberParameters > 1 ? r->ExceptionInformation[1] : 0;
-    nx::log("CRASH: exception %08lx at %s (tools/symbolize.py for the exe), data address %llx", r->ExceptionCode,
+    nx::log("CRASH: exception %08lx at %s (tools/dev/symbolize_any.py for the exe), data address %llx", r->ExceptionCode,
             host_where(uint64_t(r->ExceptionAddress)).c_str(), (unsigned long long)info);
     host_backtrace(*e->ContextRecord);
     dump_guest(nx::current_cpu());

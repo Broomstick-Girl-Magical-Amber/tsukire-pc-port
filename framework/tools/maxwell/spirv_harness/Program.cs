@@ -7,7 +7,7 @@
 //       every distinct code block named in any manifest.tsv under <extracted dir>; writes <hash>.spv, results.tsv
 //       (one line per block) and summary.txt (counts, exceptions and translator messages grouped by text)
 //
-// Everything this program learns about the block comes from the control section (see docs/nvn/SHADERS.md):
+// Everything this program learns about the block comes from the control section):
 // +0x708 program start (0x30 graphics, 0x100 compute), +0x6fc/+0x700 constant data size/offset. The stage comes
 // from the SPH inside the code (graphics) or from the NVN header magic (0x12345679 = compute).
 
@@ -101,7 +101,7 @@ namespace SpirvHarness
             // Attempt 1: normal translation. Attempt 2 (only after an exception, SPIR-V only, unless NoRetry):
             // DebugMode, which turns off the translator's expression propagation. That pass folds the temporaries
             // Ryujinx creates for SPIR-V call arguments back into the call, and the SPIR-V backend then throws in
-            // GenerateCall (see docs/nvn/TRANSLATOR.md, "Failures"). Status "ok-retry" = translated by attempt 2.
+            // GenerateCall). Status "ok-retry" = translated by attempt 2.
             for (int attempt = 1; attempt <= (glsl || NoRetry ? 1 : 2); attempt++)
             {
                 StaticGpuAccessor gpu = new(code, constOff, constSize, stage, ctrl);

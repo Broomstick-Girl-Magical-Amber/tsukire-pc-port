@@ -1,5 +1,5 @@
-// Where a frame's threads run, and how evenly frames reach the display (docs/nvn/android-perf/PLAN.md, phase 0 and
-// R2). Every 600 ticks each frame thread logs which kind of core it was found on (Android: clusters by their highest
+// Where a frame's threads run, and how evenly frames reach the display.
+// Every 600 ticks each frame thread logs which kind of core it was found on (Android: clusters by their highest
 // clock, little/mid/prime on a Snapdragon 8 Gen 2) and how much of the wall clock it spent on a CPU; the presenting
 // thread also logs a histogram of the intervals between presents and the thermal headroom.
 //
@@ -164,8 +164,8 @@ void thread_counters(uint64_t& cpu_ns, long faults[2], long switches[2]) {
 
 // Linux desktop (power-profiles-daemon): under its power-saver profile (and a laptop's "low-power" platform profile)
 // the CPU's energy preference is "power" and the package power limit low; the game's threads, which wake every few
-// milliseconds and sleep again, then run at a fraction of the clock: on the Intel laptop of docs/nvn/studies/
-// intel-60fps-1710.md the same scripted scene ran at 54 fps under power-saver and at 60 under performance. A helper
+// milliseconds and sleep again, then run at a fraction of the clock: on an Intel laptop
+// the same scripted scene ran at 54 fps under power-saver and at 60 under performance. A helper
 // (`powerprofilesctl launch -p performance -- tail --pid=<us> -f /dev/null`, the way GameMode and Steam do it) holds
 // the profile until this process ends; the daemon puts the user's profile back by itself. Nothing happens when
 // powerprofilesctl or the daemon is missing. NX_POWER_PROFILE=0 never asks.
